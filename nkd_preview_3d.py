@@ -108,7 +108,8 @@ async def _fresh_capture(payload: dict) -> str:
     if not sid or sid not in (getattr(server, "sockets", None) or {}):
         logging.info("[NKD Preview 3D] the queuing client has no viewport connected: "
                      "using the serialised capture")
-        server.send_sync(_EVENT_SCENE, payload, sid)
+        if sid:  # no sid would reach every client
+            server.send_sync(_EVENT_SCENE, payload, sid)
         return ""
 
     token = uuid.uuid4().hex

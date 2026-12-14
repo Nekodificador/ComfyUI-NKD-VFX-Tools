@@ -646,10 +646,12 @@ def _send_passes_to_frontend(unique_id, rgb, normals, depth, albedo, roughness, 
         data["maskSlots"] = slots
 
     from server import PromptServer  # type: ignore  # only inside ComfyUI
-    PromptServer.instance.send_sync("nkd-relight-passes", {
-        "node_id": unique_id,
-        "passes": data,
-    })
+    sid = PromptServer.instance.client_id
+    if sid:  # no sid would reach every client
+        PromptServer.instance.send_sync("nkd-relight-passes", {
+            "node_id": unique_id,
+            "passes": data,
+        }, sid)
 
 
 def _match_size(tensor, target_h, target_w):
@@ -981,8 +983,11 @@ def demo() -> None:
     sent = {}
     class _Srv:
         class instance:
+            client_id = "c"
+
             @staticmethod
-            def send_sync(name, payload):
+            def send_sync(name, payload, sid):
+                assert sid == "c"
                 sent.update(payload)
     import sys, types
     sys.modules["server"] = types.SimpleNamespace(PromptServer=_Srv)

@@ -448,7 +448,21 @@ if _HAS_COMFY:
         """
         import trimesh
 
-        loaded = (trimesh.load(path, process=False) if path is not None
+        class _LocalResolver(trimesh.resolvers.FilePathResolver):
+            """Sidecar files (buffers, textures, .mtl) only from the model's folder."""
+
+            def get(self, name):
+                name = name.strip()
+                # Same fallbacks as trimesh (exporters write absolute paths).
+                for candidate in (name, name.lstrip("/\\"), os.path.basename(name)):
+                    full = _safe_join(self.parent, candidate)
+                    if full and os.path.isfile(full):
+                        with open(full, "rb") as f:
+                            return f.read()
+                raise ValueError("model references a file missing from its folder or outside it")
+
+        loaded = (trimesh.load(path, resolver=_LocalResolver(path), process=False)
+                  if path is not None
                   else trimesh.load(file_obj=file_obj, file_type=file_type, process=False))
         if hasattr(loaded, "geometry"):
             parts = list(loaded.geometry.values())

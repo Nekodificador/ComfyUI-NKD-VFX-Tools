@@ -324,7 +324,13 @@ def _safe_join(base: str, *parts: str):
     result would land outside `base` (`..`, absolute parts, symlinks out)."""
     import os
     root = os.path.realpath(base)
-    p = os.path.realpath(os.path.join(root, *[str(x) for x in parts if x]))
+    joined = os.path.join(root, *[str(x) for x in parts if x])
+    # String-only check first: realpath must never see a path outside `base`.
+    lexical = os.path.normcase(os.path.abspath(joined))
+    roots = [os.path.normcase(r) for r in (root, os.path.abspath(base))]
+    if not any(lexical == r or lexical.startswith(os.path.join(r, "")) for r in roots):
+        return None
+    p = os.path.realpath(joined)
     return p if p == root or p.startswith(root + os.sep) else None
 
 

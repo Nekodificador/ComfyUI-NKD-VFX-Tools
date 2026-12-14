@@ -13,6 +13,7 @@ orientation.
 
 import json
 import math
+from urllib.parse import urlsplit
 
 import numpy as np
 import torch
@@ -153,6 +154,15 @@ def _build_camera_info(solve, distance, origin):
 _SOURCE_CACHE: dict = {}
 _SOURCE_CACHE_MAX = 8
 
+
+def _same_origin(headers) -> bool:
+    # Both headers are optional: browsers omit them on some same-origin GETs.
+    if headers.get("Sec-Fetch-Site", "same-origin") not in ("same-origin", "none"):
+        return False
+    origin = headers.get("Origin")
+    return not origin or urlsplit(origin).netloc.lower() == headers.get("Host", "").lower()
+
+
 try:
     from server import PromptServer as _PS  # type: ignore
     from aiohttp import web as _web
@@ -164,10 +174,12 @@ try:
         Needed because the push rides on execution, and a node whose inputs did
         not change is served from the executor's cache and never runs.
         """
+        if not _same_origin(request.headers):
+            return _web.Response(status=403)
         payload = _SOURCE_CACHE.get(request.rel_url.query.get("node_id", ""))
         if payload is None:
             return _web.Response(status=404, text="no frame for that node yet")
-        return _web.json_response(payload)
+        return _web.json_response(payload, headers={"Cache-Control": "no-store"})
 except Exception:  # not inside ComfyUI (standalone tests import this module bare)
     pass
 
@@ -203,7 +215,9 @@ def _send_source_to_widget(unique_id, image, event: str = "nkd-fspy-source") -> 
     _SOURCE_CACHE[str(unique_id)] = payload
     while len(_SOURCE_CACHE) > _SOURCE_CACHE_MAX:
         _SOURCE_CACHE.pop(next(iter(_SOURCE_CACHE)))
-    PromptServer.instance.send_sync(event, payload)
+    sid = PromptServer.instance.client_id
+    if sid:  # no sid would reach every client
+        PromptServer.instance.send_sync(event, payload, sid)
 
 
 class NKDfSpyCamera(io.ComfyNode):

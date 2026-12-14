@@ -211,15 +211,17 @@ class NKDLensBlurNode:
         d = prepare(depth)
         ph, pw = r.shape[0], r.shape[1]
 
-        PromptServer.instance.send_sync("nkd-blur-passes", {
-            "node_id": unique_id,
-            "passes": {
-                "rgb":    to_b64(r),
-                "depth":  to_b64(d),
-                "width":  pw,
-                "height": ph,
-            },
-        })
+        sid = PromptServer.instance.client_id
+        if sid:  # no sid would reach every client
+            PromptServer.instance.send_sync("nkd-blur-passes", {
+                "node_id": unique_id,
+                "passes": {
+                    "rgb":    to_b64(r),
+                    "depth":  to_b64(d),
+                    "width":  pw,
+                    "height": ph,
+                },
+            }, sid)
 
     def _match_size(self, tensor, target_h: int, target_w: int):
         t = tensor.permute(0, 3, 1, 2).float()
