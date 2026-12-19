@@ -47,10 +47,10 @@ class NKDLensBlurNode:
         focus_x        = float(state.get("focusX",        0.5))
         focus_y        = float(state.get("focusY",        0.5))
 
-        # focalDepth: the frontend already computes auto+offset and stores the
-        # final value. Fall back to sampling + offset if not present.
+        # The depth under the focus point, read from the map itself. The editor also saves a
+        # focalDepth, but it is a guess until the editor has seen the map, and old once the map changes.
         focal_offset = float(state.get("focalOffset", 0.0))
-        if "focalDepth" in state:
+        if "focalDepth" in state and "focusX" not in state:   # saved before the focus point existed
             focal_depth = float(state["focalDepth"])   # already includes offset
         else:
             focal_depth = float(
