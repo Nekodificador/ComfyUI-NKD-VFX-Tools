@@ -135,9 +135,14 @@ resolved scene to the viewport, waits for it to render, and exports that. Queue 
 you get the model you queued, even the very first time you run it and even if the mesh
 upstream just changed.
 
+On a hosted server the node may not be able to wait for your browser. Then it takes two
+runs: the first one loads the scene into the viewport and tells you to run again, the
+second one exports it. Changing the model, the background, the depth or the camera asks
+for another pair of runs, so you never get the picture of an older scene.
+
 Running headless, over the API or with no browser attached, there is nothing to wait for.
-The node uses whatever the viewport captured last instead, which is the best it can do
-without a renderer.
+The node uses the last render the viewport made of this same scene, and stops with an
+error when there is none.
 
 <!-- video: preview 3d -->
 

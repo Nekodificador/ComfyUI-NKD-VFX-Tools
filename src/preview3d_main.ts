@@ -99,7 +99,32 @@ function hashBytes(b: Uint8Array): string {
   return `${b.length}:${h >>> 0}`
 }
 
-async function uploadShot(shot: any) {
+// Whether this server answers on the capture route. Only a yes is kept: the backend waits for
+// the capture when told so, and it must never wait for a route that is not there.
+let routeAnswers = false
+async function canAnswer(): Promise<boolean> {
+  if (routeAnswers) return true
+  try {
+    const resp = await api.fetchApi(CAPTURE_ROUTE, { cache: 'no-store' })
+    routeAnswers = resp.ok && (await resp.json())?.ok === true
+  } catch { /* no such route, or a page instead of it */ }
+  return routeAnswers
+}
+
+/** The node's `ui` output as the payload loadScene takes. */
+function scenePayload(output: any) {
+  const scene = output.nkd_scene[0]
+  const mask3d = output.nkd_mask3d?.[0]
+  return {
+    ...scene,
+    model: output.nkd_model?.[0] ?? null,
+    bg_image: output.nkd_bg?.[0] ?? null,
+    scene_depth: output.nkd_scene_depth?.[0] ?? null,
+    mask3d: mask3d ? { ...mask3d, count: scene.mask3d_count } : null,
+  }
+}
+
+async function uploadShot(shot: any, scene: string, live: boolean) {
   const [image, object, depth, lineart, paint_mask, mask3dImage, slice] = await Promise.all([
     uploadTempImage(shot.scene, 'scene'),
     uploadTempImage(shot.object, 'scene_object'),
@@ -109,7 +134,7 @@ async function uploadShot(shot: any) {
     shot.mask3d ? uploadTempImage(shot.mask3d.data, 'scene_mask3d') : Promise.resolve(undefined),
     shot.slice ? uploadTempImage(shot.slice, 'scene_slice') : Promise.resolve(undefined),
   ])
-  const out: any = { image, object, depth, lineart, camera_info: shot.camera_info }
+  const out: any = { image, object, depth, lineart, camera_info: shot.camera_info, scene, live }
   if (paint_mask) out.paint_mask = paint_mask
   if (slice) out.slice = slice
   if (mask3dImage) out.mask3d = { image: mask3dImage, count: shot.mask3d.count }
@@ -280,20 +305,16 @@ comfyApp.registerExtension({
           const api_ = vp()
           if (!api_) return lastValue
           pop?.flush() // a queue fired mid-drag still runs with what the viewer shows
+          await loading // a scene on its way in belongs in this capture
+          const live = await canAnswer()
           const width = node.widgets?.find((w: any) => w.name === 'width')?.value ?? 1024
           const height = node.widgets?.find((w: any) => w.name === 'height')?.value ?? 1024
           try {
-            const shot = await api_.capture(width, height)
-            const hash = await shotHash(shot, width, height)
-            // Nothing moved since the last capture → reuse the already-uploaded paths so the
-            // widget value is byte-identical and the node stays cached.
-            if (hash === lastRenderHash && lastValue) return lastValue
-            lastValue = await uploadShot(shot)
-            lastRenderHash = hash
-            return lastValue
+            return await takeShot(width, height, live)
           } catch (e) {
             console.error('[NKD Preview 3D] capture failed:', e)
-            return lastValue // keep the last good render rather than dropping to no-capture
+            // Keep the last good render rather than dropping to no-capture.
+            return lastValue || (live ? '{"live":true}' : '')
           }
         }
       }
@@ -422,11 +443,70 @@ comfyApp.registerExtension({
       // The painted mask is part of the export: a brush stroke has to re-run the node.
       const shotHash = async (shot: any, width: number, height: number) => hashBytes(new Uint8Array(
         await new Blob([`${width}x${height}|${JSON.stringify(shot.camera_info)}|`,
-                        shot.scene, shot.object, shot.depth, shot.lineart, shot.paintMask ?? '', '|', shot.slice ?? '']).arrayBuffer()))
+                        loadedScene, '|', shot.scene, shot.object, shot.depth, shot.lineart, shot.paintMask ?? '', '|', shot.slice ?? '']).arrayBuffer()))
+
+      const takeShot = async (width: number, height: number, live: boolean) => {
+        const shot = await vp().capture(width, height)
+        const hash = await shotHash(shot, width, height)
+        // Nothing moved since the last capture → reuse the already-uploaded paths so the
+        // widget value is byte-identical and the node stays cached.
+        if (hash === lastRenderHash && lastValue) return lastValue
+        lastValue = await uploadShot(shot, loadedScene, live)
+        lastRenderHash = hash
+        return lastValue
+      }
+
+      // The id of the scene on screen, sent back with each render so the backend can tell a
+      // current one from an old one.
+      let loadedScene = ''
+      let appliedScene = ''
+      let loading: Promise<string> = Promise.resolve('')   // resolves to the error, if any
+      const applyScene = (output: any) => {
+        const d = scenePayload(output)
+        appliedScene = JSON.stringify(output.nkd_scene[0])
+        loading = loading.then(async () => {
+          let error = ''
+          try {
+            await vp()?.loadScene(d)
+            loadedScene = d.scene_id
+          } catch (err: any) {
+            error = String(err?.stack || err)
+            console.error('[NKD Preview 3D] scene load failed:', err)
+            loadedScene = `failed ${Date.now()}`   // never a match, and the next run retries
+            appliedScene = ''
+          }
+          // width/height may arrive over a link, which the viewport cannot resolve before
+          // execution — fold back what the backend actually ran with.
+          const setW = (name: string, value: number) => {
+            const w = node.widgets?.find((x: any) => x.name === name)
+            if (w && typeof value === 'number' && w.value !== value) w.value = value
+          }
+          setW('width', d.width)
+          setW('height', d.height)
+          // Assigning .value fires no callback, and onDrawBackground never runs under Vue
+          // nodes — so a linked width/height would never reach the viewport. Read it here.
+          readAspect()
+          return error
+        })
+        return loading
+      }
+
+      // The scene also comes with the node's output, which is the only way in when the backend
+      // did not wait for a capture, and when the node is served from cache.
+      const origExecuted = node.onExecuted
+      node.onExecuted = function (output: any) {
+        origExecuted?.apply(this, arguments)
+        const scene = output?.nkd_scene?.[0]
+        if (scene && JSON.stringify(scene) !== appliedScene) void applyScene(output)
+      }
 
       const onScene = async (e: any) => {
         const d = e?.detail
         if (!d || String(d.node_id) !== String(node.id)) return
+        // Loading a workflow over another leaves the replaced nodes listening. The first answer
+        // wins, so one whose id now belongs to another viewer must keep quiet.
+        const current = (comfyApp.rootGraph ?? comfyApp.graph)?.getNodeById?.(node.id)
+        if (current && current !== node && current.type === node.type) return
         if (d.session && d.session !== lastSession) {
           lastSession = d.session
           lastRenderHash = ''
@@ -434,41 +514,14 @@ comfyApp.registerExtension({
         }
         // AWAIT the load: the node is blocked waiting for a capture of THIS model, and
         // capturing before setModel resolves would send back the previous one.
-        await vp()?.loadScene(d)
-        // width/height may arrive over a link, which the viewport cannot resolve before
-        // execution — fold back what the backend actually ran with.
-        const setW = (name: string, value: number) => {
-          const w = node.widgets?.find((x: any) => x.name === name)
-          if (w && typeof value === 'number' && w.value !== value) w.value = value
-        }
-        setW('width', d.width)
-        setW('height', d.height)
-        // Assigning .value fires no callback, and onDrawBackground never runs under Vue
-        // nodes — so a linked width/height would never reach the viewport. Read it here.
-        readAspect()
-
-        if (!d.capture_token) return
+        let error = await applyScene(d.output)
         // Size comes from the payload, not the widgets: it is what the backend actually
         // ran with, links resolved, and it is what the export has to match.
+        const { width, height } = d.output.nkd_scene[0]
         let viewport = ''
-        let error = ''
         try {
-          const api_ = vp()
-          if (!api_) error = 'viewport not mounted'
-          if (api_) {
-            const shot = await api_.capture(d.width, d.height)
-            const hash = await shotHash(shot, d.width, d.height)
-            // Loading the scene changed nothing visible (the usual case once a model is
-            // in): hand back the paths already uploaded rather than a second copy of the
-            // same pixels under a new name.
-            if (hash === lastRenderHash && lastValue) {
-              viewport = lastValue
-            } else {
-              viewport = await uploadShot(shot)
-              lastRenderHash = hash
-              lastValue = viewport
-            }
-          }
+          if (vp()) viewport = await takeShot(width, height, true)
+          else error = 'viewport not mounted'
         } catch (err: any) {
           error = String(err?.stack || err)
           console.error('[NKD Preview 3D] post-load capture failed:', err)

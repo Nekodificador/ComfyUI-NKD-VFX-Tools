@@ -78,7 +78,7 @@ const DPR = () => Math.max(window.devicePixelRatio || 1, 2);
 function setImageUrl(url: string) {
   if (!url) return;
   const im = new Image();
-  im.crossOrigin = "anonymous";
+  // No crossOrigin: the photo is only drawn, never read back.
   im.onload = () => { img = im; imgDim.w = im.naturalWidth || 16; imgDim.h = im.naturalHeight || 9; nextTick(() => { syncSize(); redraw(); }); };
   im.src = url;
 }

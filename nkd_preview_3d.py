@@ -30,24 +30,28 @@ from typing_extensions import override
 
 import folder_paths
 try:
-    from .nkd_vfx_helpers import _safe_join, _safe_annotated_path
+    from .nkd_vfx_helpers import _safe_join, _safe_annotated_path, _temp_png_ref, local_routes_enabled
 except ImportError:  # `python nkd_preview_3d.py` (self-check) runs it bare
-    from nkd_vfx_helpers import _safe_join, _safe_annotated_path
+    from nkd_vfx_helpers import _safe_join, _safe_annotated_path, _temp_png_ref, local_routes_enabled
 import nodes
 from comfy_api.latest import ComfyExtension, Types, io
 from comfy_api.latest._io import ComfyTypeIO, comfytype
+from comfy_execution.graph_utils import ExecutionBlocker
 from comfy_extras.nodes_save_3d import get_mesh_batch_item, save_glb
 from server import PromptServer
 
-# Pushed to the widget on execute; the JS listens for this event.
+# Pushed to the widget on execute when the node waits for its capture; the JS listens for this event.
 _EVENT_SCENE = "nkd-preview3d-scene"
 
 # The viewport renders in the browser, so the model only reaches it when this node
-# pushes the scene DURING execution, while the capture rides in on `viewport`,
+# runs, while the capture rides in on `viewport`,
 # taken when the prompt was serialised. That ordering means the capture is always
 # one run behind the model: empty on the first run with a given model, and stale
 # (a plausible render of the PREVIOUS geometry) whenever the mesh changes. So
-# after pushing the scene we ask for a fresh capture and wait for it.
+# after pushing the scene we ask for a fresh capture and wait for it. That needs the
+# browser to reach this server on _CAPTURE_ROUTE, so we only wait when it says it does
+# (`live` in the capture). Otherwise the scene arrives with the node's `ui`, the next
+# run exports it, and the scene id in the capture tells a current render from an old one.
 # New on every backend start. The viewport reuses already-uploaded render paths while
 # the render is unchanged, and those live in temp, which a restart wipes. Restarting
 # only the backend leaves the page open with a cache full of paths to deleted files;
@@ -68,6 +72,12 @@ def _resolve_capture(loop, fut, value) -> None:
 
 try:
     from aiohttp import web as _web
+    if not local_routes_enabled():
+        raise RuntimeError("local routes are off")
+
+    @PromptServer.instance.routes.get(_CAPTURE_ROUTE)
+    async def _nkd_preview3d_capture_probe(request):
+        return _web.json_response({"ok": True})
 
     @PromptServer.instance.routes.post(_CAPTURE_ROUTE)
     async def _nkd_preview3d_capture(request):
@@ -88,6 +98,20 @@ except Exception:  # not inside ComfyUI (standalone tests import this module bar
     pass
 
 
+def _client_connected() -> bool:
+    server = PromptServer.instance
+    sid = getattr(server, "client_id", None)
+    return bool(sid) and sid in (getattr(server, "sockets", None) or {})
+
+
+def _scene_id(*parts) -> str:
+    """Names the scene a render belongs to: its files, which are named by content, and the
+    wired camera and placement. The viewport sends back the id of the scene it rendered."""
+    if not any(parts):
+        return ""
+    return hashlib.sha1(json.dumps(parts, sort_keys=True, default=str).encode()).hexdigest()[:16]
+
+
 async def _fresh_capture(payload: dict) -> str:
     """Push the scene to the client that queued the prompt, then wait for its viewport
     to render it and send back a capture.
@@ -103,15 +127,13 @@ async def _fresh_capture(payload: dict) -> str:
     would stall every API run for the whole timeout, so a missing client skips the
     wait instead of discovering it by timing out.
     """
-    server = PromptServer.instance
-    sid = getattr(server, "client_id", None)
-    if not sid or sid not in (getattr(server, "sockets", None) or {}):
+    if not _client_connected():
         logging.info("[NKD Preview 3D] the queuing client has no viewport connected: "
                      "using the serialised capture")
-        if sid:  # no sid would reach every client
-            server.send_sync(_EVENT_SCENE, payload, sid)
         return ""
 
+    server = PromptServer.instance
+    sid = server.client_id
     token = uuid.uuid4().hex
     loop = asyncio.get_running_loop()
     fut = loop.create_future()
@@ -177,17 +199,8 @@ class TrimeshIO(ComfyTypeIO):
 
 def _tensor_to_temp_png(image, prefix: str) -> str:
     """Write an IMAGE tensor's first frame to the temp dir. Returns an annotated path."""
-    array = np.ascontiguousarray((image[0].cpu().numpy() * 255).astype(np.uint8))
-    temp_dir = folder_paths.get_temp_directory()
-    os.makedirs(temp_dir, exist_ok=True)  # may not exist yet, or have been cleaned
-    # Named by content: the same pixels are the same file, so a re-run writes nothing and the
-    # viewport skips the reload, instead of paying for it on every execution.
-    digest = hashlib.sha1(array).hexdigest()[:16]
-    filename = f"{prefix}_{array.shape[1]}x{array.shape[0]}_{digest}.png"
-    path = os.path.join(temp_dir, filename)
-    if not os.path.exists(path):
-        PILImage.fromarray(array).save(path, compress_level=1)
-    return filename
+    # The viewport skips the reload when the name, which comes from the pixels, is unchanged.
+    return _temp_png_ref((image[0].cpu().numpy() * 255).astype(np.uint8), prefix)["filename"]
 
 
 def _stable_temp_name(path: str, ext: str) -> str:
@@ -323,6 +336,14 @@ def _outputs_are_consumed(prompt, unique_id) -> bool:
             if isinstance(value, list) and len(value) == 2 and str(value[0]) == me:
                 return True
     return False
+
+
+def _parse_capture(viewport) -> dict:
+    try:
+        capture = json.loads(viewport or "{}")
+    except (ValueError, TypeError):
+        return {}
+    return capture if isinstance(capture, dict) else {}
 
 
 class NKDPreview3D(io.ComfyNode):
@@ -479,44 +500,52 @@ class NKDPreview3D(io.ComfyNode):
             fn = _tensor_to_temp_png(_pack_mask3d(mask3d_in.values), "nkd_mask3d")
             mask3d_ref = {"filename": fn, "type": "temp", "subfolder": "", "count": mask3d_in.count}
 
-        fresh = await _fresh_capture({
-            "node_id": str(cls.hidden.unique_id),
-            "session": _SESSION,
-            "mask3d": mask3d_ref,
-            "model": model_ref,
-            "bg_image": bg_ref,
+        scene_id = _scene_id(model_ref, bg_ref, depth_ref, mask3d_ref, camera_info, model_3d_info)
+        # Everything the viewport needs, one file per top-level list.
+        scene = {"nkd_scene": [{
+            "scene_id": scene_id,
             "camera_info": camera_info,
             "model_3d_info": model_3d_info,
-            "scene_depth": depth_ref,
+            "mask3d_count": mask3d_ref["count"] if mask3d_ref else 0,
             "scene_depth_invert": bool(kwargs.get("scene_depth_invert", False)),
             "scene_depth_near": float(kwargs.get("scene_depth_near", 1.0)),
             "scene_depth_far": float(kwargs.get("scene_depth_far", 30.0)),
             "scene_depth_inverse_space": str(kwargs.get("scene_depth_space", "inverse")).startswith("inverse"),
             "width": width,
             "height": height,
-        })
-        # The viewport just rendered THIS model; prefer that over the serialised
-        # capture, which was taken before the model existed in the browser.
-        if fresh:
-            viewport = fresh
+        }]}
+        for key, ref in (("nkd_model", model_ref), ("nkd_bg", bg_ref),
+                         ("nkd_scene_depth", depth_ref), ("nkd_mask3d", mask3d_ref)):
+            if ref:
+                scene[key] = [ref]
 
-        capture = None
-        if viewport:
-            try:
-                capture = json.loads(viewport)
-            except (ValueError, TypeError):
-                capture = None
+        capture = _parse_capture(viewport)
+        if capture.get("live"):
+            # The viewport just rendered THIS model; prefer that over the serialised
+            # capture, which was taken before the model existed in the browser.
+            fresh = await _fresh_capture({"node_id": str(cls.hidden.unique_id), "session": _SESSION,
+                                          "output": scene})
+            capture = _parse_capture(fresh) or capture
 
-        if not capture:
-            if _outputs_are_consumed(cls.hidden.prompt, cls.hidden.unique_id):
-                # Passing None on surfaces far downstream as an unreadable error, so say it here.
-                raise RuntimeError(
-                    "😺NKD Preview 3D has no render to export yet. The viewport captures when "
-                    "the prompt is queued, so run it once with the model loaded. If this "
-                    "persists, the viewport failed to initialise — check the browser console."
-                )
-            return io.NodeOutput(None, None, None, None, camera_info, None, mask3d_in,
-                                 _ref_to_file3d(model_ref), model_3d_info, None, None)
+        def no_render(why):
+            """What comes out when there is no render of this scene. Not an exception while a
+            browser is there: the scene has to reach the viewport for the next run to export it."""
+            message = f"😺NKD Preview 3D {why}"
+            if not _client_connected() and _outputs_are_consumed(cls.hidden.prompt, cls.hidden.unique_id):
+                raise RuntimeError(message)
+            wait = ExecutionBlocker(message)
+            return io.NodeOutput(wait, wait, wait, wait, wait, wait, wait,
+                                 _ref_to_file3d(model_ref), model_3d_info, wait, wait, ui=scene)
+
+        if not capture.get("image"):
+            return no_render("has no render to export yet, run it again. The picture is made by the "
+                             "viewport in your browser. If this persists, the viewport failed to "
+                             "initialise, check the browser console.")
+        # Renders saved before they named their scene cannot be compared. Headless they are all there
+        # is; with a browser there, which sends a named one, they are old.
+        if capture.get("scene", "" if _client_connected() else scene_id) != scene_id:
+            return no_render("has just received this scene, run it again to export its render. If "
+                             "this persists, the viewport says why the model did not load.")
 
         # Every file the capture names must live in ComfyUI's input / output / temp:
         # the capture is widget JSON, so it is checked before LoadImage resolves it.
@@ -530,9 +559,8 @@ class NKDPreview3D(io.ComfyNode):
         for key, ref in refs.items():
             path = _safe_annotated_path(ref) if ref else None
             if not path or not os.path.isfile(path):
-                raise RuntimeError(
-                    f"😺NKD Preview 3D: the render file for '{key}' is gone ({ref!r}). ComfyUI's "
-                    "temp folder is cleared on restart; reload the page and queue again.")
+                return no_render(f"cannot find the render file for '{key}' on the server ({ref!r}). "
+                                 "The temp folder may have been cleared: reload the page and run it again.")
         load_image = nodes.LoadImage()
         output_image, _ = load_image.load_image(image=capture["image"])
         # One render gives both the isolated model and its silhouette. LoadImage hands back
@@ -566,7 +594,7 @@ class NKDPreview3D(io.ComfyNode):
         # The viewport's live camera wins: the user may have orbited since the solve.
         return io.NodeOutput(output_image, object_rgba, output_mask, depth_image,
                              capture.get("camera_info") or camera_info, paint_mask, mask3d,
-                             _ref_to_file3d(model_ref), model_3d_info, lineart, depth_slice)
+                             _ref_to_file3d(model_ref), model_3d_info, lineart, depth_slice, ui=scene)
 
 
 class NKDPreview3DExtension(ComfyExtension):

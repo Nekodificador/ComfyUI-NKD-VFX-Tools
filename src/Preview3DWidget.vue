@@ -4014,7 +4014,8 @@ function setDepthSpace(inverse: boolean) {
 function setOccFrom(v: number) { occFrom.value = v; bgDepthMaterial.uniforms.occFrom.value = v }
 function setOccTo(v: number) { occTo.value = v; bgDepthMaterial.uniforms.occTo.value = v }
 
-/** Payload pushed by the backend on execute. */
+/** The scene the backend resolved on execute. Throws when its model did not load: a render of
+ *  what is on screen would not be a render of that scene. */
 async function loadScene(payload: any) {
   await setModel(payload.model ?? null)
   if (payload.mask3d) await applyMask3d(payload.mask3d)
@@ -4048,6 +4049,7 @@ async function loadScene(payload: any) {
   if (payload.camera_info && !pins.value.length) applyCameraInfo(payload.camera_info)
   if (payload.model_3d_info) applyModelInfo(payload.model_3d_info)
   wake(3000) // a big splat takes a few sorts to settle
+  if (payload.model && loadedModelKey !== refKey(payload.model)) throw new Error(status.value || 'model not loaded')
 }
 
 function setFloorClip(on: boolean) {

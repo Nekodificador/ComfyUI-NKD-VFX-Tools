@@ -405,12 +405,12 @@ interface State {
 }
 
 interface PassData {
-  rgb: string;
-  normals: string;
-  depth: string;
-  albedo?: string;
-  roughness?: string;
-  masks?: string;        // RGBA, one mask_N per channel
+  rgb: string | Uint8Array;
+  normals: string | Uint8Array;
+  depth: string | Uint8Array;
+  albedo?: string | Uint8Array;
+  roughness?: string | Uint8Array;
+  masks?: string | Uint8Array;  // RGBA, one mask_N per channel
   maskSlots?: boolean[]; // which of mask_1..4 are wired
   width: number;
   height: number;
@@ -2036,7 +2036,9 @@ function setPasses(data: PassData) {
   nextTick(drawPreview);
 }
 
-function decodeB64(b64: string): Uint8Array {
+/** Passes come as base64 from the websocket push, or as bytes read from the `ui` files. */
+function decodeB64(b64: string | Uint8Array): Uint8Array {
+  if (typeof b64 !== "string") return b64;
   const bin = atob(b64);
   const arr = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);

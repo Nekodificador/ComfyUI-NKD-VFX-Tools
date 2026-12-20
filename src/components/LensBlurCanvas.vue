@@ -141,8 +141,8 @@ function deserialise(json: string) {
 }
 
 interface PassData {
-  rgb:    string;
-  depth?: string;
+  rgb:    string | Uint8Array;
+  depth?: string | Uint8Array;
   width:  number;
   height: number;
 }
@@ -637,7 +637,9 @@ function startFocusDrag(e: MouseEvent) {
 }
 
 // ── Utilities ─────────────────────────────────────────────────────────────────
-function decodeB64(b64: string): Uint8Array {
+/** Passes come as base64 from the websocket push, or as bytes read from the `ui` files. */
+function decodeB64(b64: string | Uint8Array): Uint8Array {
+  if (typeof b64 !== "string") return b64;
   const bin = atob(b64);
   const arr = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);

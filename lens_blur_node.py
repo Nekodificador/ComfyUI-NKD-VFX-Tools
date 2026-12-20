@@ -6,12 +6,19 @@ import math
 
 from server import PromptServer
 
+try:
+    from .nkd_vfx_helpers import _temp_png_ref
+except ImportError:  # standalone test path
+    from nkd_vfx_helpers import _temp_png_ref
+
 
 class NKDLensBlurNode:
     CATEGORY = "😺NKD Nodes/Utils"
     FUNCTION = "apply_lens_blur"
     RETURN_TYPES = ("IMAGE",)
     RETURN_NAMES = ("blurred_image",)
+    # Not an output node: without this its `ui` is not sent again when it comes from cache.
+    HAS_INTERMEDIATE_OUTPUT = True
 
     @classmethod
     def INPUT_TYPES(cls):
@@ -61,15 +68,14 @@ class NKDLensBlurNode:
         if depth.shape[1] != target_h or depth.shape[2] != target_w:
             depth = self._match_size(depth, target_h, target_w)
 
-        if unique_id:
-            self._send_passes_to_frontend(unique_id, rgb, depth)
+        ui = self._send_passes_to_frontend(unique_id, rgb, depth) if unique_id else {}
 
         # Frame by frame: a whole clip at once multiplied the peak by its length.
         result = torch.empty_like(rgb)
         for i in range(rgb.shape[0]):
             d = depth[min(i, depth.shape[0] - 1)].unsqueeze(0)
             result[i] = self._blur_gpu(rgb[i:i + 1], d, focal_depth, field_of_depth, blur_strength)[0]
-        return (result,)
+        return {"ui": ui, "result": (result,)}
 
     def _sample_depth(self, depth, nx: float, ny: float) -> float:
         H, W = depth.shape[1], depth.shape[2]
@@ -190,7 +196,9 @@ class NKDLensBlurNode:
 
         return out
 
-    def _send_passes_to_frontend(self, unique_id, rgb, depth):
+    def _send_passes_to_frontend(self, unique_id, rgb, depth) -> dict:
+        """Push the passes to the live preview now, and return them as files for `ui`, which is
+        what a page that was reloaded gets when this node comes from cache."""
         max_size = 512
         H, W = rgb.shape[1], rgb.shape[2]
         scale = min(max_size / H, max_size / W, 1.0)
@@ -201,10 +209,10 @@ class NKDLensBlurNode:
             s = t[0:1].permute(0, 3, 1, 2).float()
             if scale < 1.0:
                 s = F.interpolate(s, size=(nh, nw), mode="bilinear", align_corners=False)
-            return s.squeeze(0).permute(1, 2, 0)
+            s = s[:, :3] if s.shape[1] >= 3 else s[:, :1].expand(-1, 3, -1, -1)
+            return s.squeeze(0).permute(1, 2, 0).clamp(0.0, 1.0).mul(255).byte().cpu().numpy()
 
-        def to_b64(t):
-            arr = t.clamp(0.0, 1.0).mul(255).byte().cpu().numpy()
+        def to_b64(arr):
             return base64.b64encode(arr.tobytes()).decode("ascii")
 
         r = prepare(rgb)
@@ -222,6 +230,8 @@ class NKDLensBlurNode:
                     "height": ph,
                 },
             }, sid)
+        return {"nkd_rgb": [_temp_png_ref(r, "nkd_blur_rgb")],
+                "nkd_depth": [_temp_png_ref(d, "nkd_blur_depth")]}
 
     def _match_size(self, tensor, target_h: int, target_w: int):
         t = tensor.permute(0, 3, 1, 2).float()

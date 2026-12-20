@@ -12,6 +12,7 @@ import { api } from "../../scripts/api.js";
 import RelightingCanvas from "@/components/RelightingCanvas.vue";
 import { openNkdModal, nkdButton, nkdPopOut, ensureNkdModalStyles, type NkdModal, type NkdPopOut } from "@/nkd_modal";
 import { queueNode } from "@/queueNode";
+import { uiPasses } from "@/uiImages";
 
 const NODE_NAME = "RelightingNode";
 const EXT_NAME  = "NKD.Relighting.Vue";
@@ -84,26 +85,6 @@ comfyApp.registerExtension({
         configWidget.computeSize    = () => [0, -4];
         if (configWidget.inputEl) configWidget.inputEl.style.display = "none";
         if (configWidget.labelEl) configWidget.labelEl.style.display = "none";
-      }
-
-      // ── Make the backend run when this page has nothing to show ──────────
-      // ComfyUI skips a node whose inputs did not change, and the preview passes travel by
-      // websocket from INSIDE execute — so after a reload the node counts as done, sends
-      // nothing, and the preview stays empty until an edit changes lights_config. Until this
-      // page has received passes, the prompt carries a per-load marker no earlier run had;
-      // once they arrive it is dropped, and the normal cache applies again.
-      const pageMark = Math.random().toString(36).slice(2);
-      let hasPasses = false;
-      if (configWidget) {
-        configWidget.serializeValue = async () => {
-          const v = configWidget.value;
-          if (hasPasses || typeof v !== "string") return v;
-          try {
-            const o = JSON.parse(v || "{}");
-            if (Array.isArray(o)) return v;  // pre-dict configs: rare, left alone
-            return JSON.stringify({ ...o, fe: pageMark });
-          } catch { return v; }
-        };
       }
 
       // ── Build container for the Vue app ──────────────────────────────
@@ -236,18 +217,34 @@ comfyApp.registerExtension({
       if (saved && saved !== "[]" && saved !== "{}") instance.deserialise(saved);
 
       // ── Listen for pass data from backend ──────────────────────────
+      let uiLoad = 0;       // only the latest load may land
+      let pushed = false;   // this run's passes already came by the push
+      const showPasses = (p: any) => {
+        // Update the preview aspect ratio; the ResizeObserver re-fits the
+        // node height once the canvas re-lays out at the new proportions.
+        if (p.width > 0 && p.height > 0) previewAspect = p.height / p.width;
+        instance.setPasses(p);  // also clears the processing overlay
+      };
       const passHandler = (e: Event) => {
         const msg = (e as CustomEvent).detail;
         // Evaluate nodeRef.id lazily: onNodeCreated fires before LiteGraph
         // assigns a real ID, so capturing it early would give "-1".
         if (String(msg?.node_id) === String(nodeRef.id) && msg?.passes) {
-          const p = msg.passes;
-          // Update the preview aspect ratio; the ResizeObserver re-fits the
-          // node height once the canvas re-lays out at the new proportions.
-          if (p.width > 0 && p.height > 0) previewAspect = p.height / p.width;
-          hasPasses = true;
-          instance.setPasses(p);  // also clears the processing overlay
+          pushed = true;
+          uiLoad++;
+          showPasses(msg.passes);
         }
+      };
+      // The push only leaves from a node that runs. Served from cache (the first run after a
+      // page reload, a switch back to earlier inputs) its passes come as files instead.
+      const origExecuted = this.onExecuted;
+      this.onExecuted = function (this: any, output: any) {
+        origExecuted?.apply(this, arguments as any);
+        const load = ++uiLoad;
+        if (pushed) { pushed = false; return; }
+        uiPasses(output, ["rgb", "normals", "depth", "albedo", "roughness"], 4)
+          .then((p) => { if (p && load === uiLoad) showPasses(p); })
+          .catch((err) => console.warn("[NKD Relight] could not read the preview passes:", err));
       };
 
       // ── Processing feedback ─────────────────────────────────────────
@@ -264,11 +261,12 @@ comfyApp.registerExtension({
         }
       };
       const doneHandler = () => instance.setProcessing(false);
+      const errorHandler = () => { pushed = false; doneHandler(); };   // no `executed` will follow
 
       api.addEventListener("nkd-relight-passes", passHandler);
       api.addEventListener("executing",          executingHandler);
       api.addEventListener("executed",           doneHandler);
-      api.addEventListener("execution_error",    doneHandler);
+      api.addEventListener("execution_error",    errorHandler);
 
       // Clean up Vue app and listeners when node is removed
       const origRemoved = this.onRemoved;
@@ -280,7 +278,7 @@ comfyApp.registerExtension({
         api.removeEventListener("nkd-relight-passes", passHandler);
         api.removeEventListener("executing",          executingHandler);
         api.removeEventListener("executed",           doneHandler);
-        api.removeEventListener("execution_error",    doneHandler);
+        api.removeEventListener("execution_error",    errorHandler);
         vueApp.unmount();
         origRemoved?.apply(this, arguments as any);
       };

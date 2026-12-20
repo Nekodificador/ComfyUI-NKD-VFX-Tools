@@ -13,13 +13,17 @@ orientation.
 
 import json
 import math
-from urllib.parse import urlsplit
 
 import numpy as np
 import torch
 
 from comfy_api.latest import ComfyExtension, io
 from typing_extensions import override
+
+try:
+    from .nkd_vfx_helpers import _source_ui
+except ImportError:  # `python nkd_fspy_camera.py` (self-check) runs it bare
+    from nkd_vfx_helpers import _source_ui
 
 # Default widget state: two vanishing-point control pairs (each = 2 line segments = 4 points),
 # in Relative coords (origin top-left, y down). Rough sensible starting positions.
@@ -150,76 +154,6 @@ def _build_camera_info(solve, distance, origin):
     }
 
 
-# Last frame each node resolved, oldest first so overflow drops the stalest.
-_SOURCE_CACHE: dict = {}
-_SOURCE_CACHE_MAX = 8
-
-
-def _same_origin(headers) -> bool:
-    # Both headers are optional: browsers omit them on some same-origin GETs.
-    if headers.get("Sec-Fetch-Site", "same-origin") not in ("same-origin", "none"):
-        return False
-    origin = headers.get("Origin")
-    return not origin or urlsplit(origin).netloc.lower() == headers.get("Host", "").lower()
-
-
-try:
-    from server import PromptServer as _PS  # type: ignore
-    from aiohttp import web as _web
-
-    @_PS.instance.routes.get("/nkd/vfx/source")
-    async def _nkd_vfx_source(request):
-        """The frame a node last resolved — same payload as the websocket push.
-
-        Needed because the push rides on execution, and a node whose inputs did
-        not change is served from the executor's cache and never runs.
-        """
-        if not _same_origin(request.headers):
-            return _web.Response(status=403)
-        payload = _SOURCE_CACHE.get(request.rel_url.query.get("node_id", ""))
-        if payload is None:
-            return _web.Response(status=404, text="no frame for that node yet")
-        return _web.json_response(payload, headers={"Cache-Control": "no-store"})
-except Exception:  # not inside ComfyUI (standalone tests import this module bare)
-    pass
-
-
-def _send_source_to_widget(unique_id, image, event: str = "nkd-fspy-source") -> None:
-    """Push the RESOLVED input image to this node's viewer, so partial-executing the node
-    loads the photo even when the source isn't a directly-connected Load Image (the widget
-    can only read a filename off a Load Image; anything that processes the image has none).
-    Raw RGB bytes (<=1024px) as base64 — no ui.PreviewImage, so no thumbnails."""
-    if not unique_id:
-        return
-    try:
-        from server import PromptServer  # type: ignore
-        import base64
-    except Exception:
-        return
-    t = image[0:1, ..., :3]
-    h, w = int(t.shape[1]), int(t.shape[2])
-    # Vanishing lines are placed by eye; 1024 keeps edges readable without a huge payload.
-    scale = min(1024.0 / h, 1024.0 / w, 1.0)
-    s = t.permute(0, 3, 1, 2).float()
-    if scale < 1.0:
-        s = torch.nn.functional.interpolate(s, size=(int(h * scale), int(w * scale)), mode="area")
-    s = s.squeeze(0).permute(1, 2, 0)  # HWC
-    ph, pw = int(s.shape[0]), int(s.shape[1])
-    arr = s.clamp(0.0, 1.0).mul(255).byte().cpu().numpy()
-    b64 = base64.b64encode(arr.tobytes()).decode("ascii")
-    payload = {"node_id": str(unique_id), "img": b64, "width": pw, "height": ph,
-               "src_width": w, "src_height": h}
-    # Keep it too: the push only rides on execution, and ComfyUI skips a node
-    # whose inputs did not change — which is the normal state by the time you
-    # open the editor. The frontend refetches it over /nkd/vfx/source.
-    _SOURCE_CACHE[str(unique_id)] = payload
-    while len(_SOURCE_CACHE) > _SOURCE_CACHE_MAX:
-        _SOURCE_CACHE.pop(next(iter(_SOURCE_CACHE)))
-    sid = PromptServer.instance.client_id
-    if sid:  # no sid would reach every client
-        PromptServer.instance.send_sync(event, payload, sid)
-
-
 class NKDfSpyCamera(io.ComfyNode):
     @classmethod
     def define_schema(cls) -> io.Schema:
@@ -245,14 +179,12 @@ class NKDfSpyCamera(io.ComfyNode):
                 io.Int.Output(display_name="width"),
                 io.Int.Output(display_name="height"),
             ],
-            hidden=[io.Hidden.unique_id],  # to target this node's viewer
         )
 
     @classmethod
     def execute(cls, image, fspy_state) -> io.NodeOutput:
         img_tensor = image
         height, width = int(image.shape[1]), int(image.shape[2])
-        _send_source_to_widget(getattr(getattr(cls, "hidden", None), "unique_id", None), image)
         try:
             state = json.loads(fspy_state) if fspy_state else dict(_DEFAULT_STATE)
         except (ValueError, TypeError):
@@ -271,7 +203,8 @@ class NKDfSpyCamera(io.ComfyNode):
         camera_info = _build_camera_info(solve, float(state.get("distance", 5.0)), origin)
         fov_v_deg = math.degrees(solve["fov_v"])
         focal_mm = 36.0 / (2.0 * math.tan(solve["fov_h"] / 2.0))   # 35mm-equivalent horizontal
-        return io.NodeOutput(camera_info, img_tensor, fov_v_deg, focal_mm, width, height)
+        return io.NodeOutput(camera_info, img_tensor, fov_v_deg, focal_mm, width, height,
+                             ui=_source_ui(image))
 
 
 class NKDfSpyCameraExtension(ComfyExtension):

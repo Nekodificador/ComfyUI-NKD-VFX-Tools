@@ -16,6 +16,11 @@ import json
 import base64
 import math
 
+try:
+    from .nkd_vfx_helpers import _temp_png_ref
+except ImportError:  # `python relighting_node.py` (self-check) runs it bare
+    from nkd_vfx_helpers import _temp_png_ref
+
 # comfy_api only exists inside ComfyUI. Everything above the _HAS_COMFY guard
 # must import standalone so demo() runs with no PYTHONPATH tricks.
 try:
@@ -313,11 +318,12 @@ def _match_mask(mask, target_h, target_w, batch, device=None):
 
 
 def _relight(rgb, normals, depth, albedo, roughness, lights_config, unique_id="",
-             masks=None):
+             masks=None, ui=None):
     """Whole node body minus the ComfyUI wrapper: resize passes, push the preview
     passes to the frontend, run the GPU pipeline.
 
     masks: dict {"mask_1": silhouette, "mask_2": gobo}; unwired = None/absent.
+    ui: dict that receives the preview passes as files, for the node's `ui`.
     """
     (lights, ambient_intensity, ambient_color, delit_mix,
      roughness_strength, shadows, look) = _parse_state(lights_config)
@@ -342,7 +348,9 @@ def _relight(rgb, normals, depth, albedo, roughness, lights_config, unique_id=""
 
     # Send downscaled pass data to frontend (GPU resize → CPU only for encoding)
     if unique_id:
-        _send_passes_to_frontend(unique_id, rgb, normals, depth, albedo, roughness, mask_list)
+        files = _send_passes_to_frontend(unique_id, rgb, normals, depth, albedo, roughness, mask_list)
+        if ui is not None:
+            ui.update(files)
 
     # One frame at a time: each light makes several image-sized temporaries, and on a whole
     # clip they all exist at once. Peak memory now stays that of a single frame.
@@ -592,8 +600,9 @@ def _pack_masks(masks, batch_h, batch_w):
     return torch.stack(chans, dim=-1), [m is not None for m in masks]
 
 
-def _send_passes_to_frontend(unique_id, rgb, normals, depth, albedo, roughness, masks=None):
-    """GPU-resize passes then transfer to CPU only for base64 encoding."""
+def _send_passes_to_frontend(unique_id, rgb, normals, depth, albedo, roughness, masks=None) -> dict:
+    """GPU-resize the passes, push them to the live preview now, and return them as files for
+    `ui`, which is what a page that was reloaded gets when this node comes from cache."""
     max_size = 1024  # preview passes: sharp enough for the modal, still light over the websocket
     H, W = rgb.shape[1], rgb.shape[2]
     scale = min(max_size / H, max_size / W, 1.0)
@@ -613,7 +622,7 @@ def _send_passes_to_frontend(unique_id, rgb, normals, depth, albedo, roughness, 
             s = s[:, :channels]
         if scale < 1.0:
             s = F.interpolate(s, size=(nh, nw), mode="bilinear", align_corners=False)
-        return s.squeeze(0).permute(1, 2, 0)  # (H,W,C) — still on device
+        return s.squeeze(0).permute(1, 2, 0).clamp(0.0, 1.0).mul(255).byte().cpu().numpy()
 
     r  = prepare(rgb)
     n  = prepare(normals)
@@ -623,10 +632,7 @@ def _send_passes_to_frontend(unique_id, rgb, normals, depth, albedo, roughness, 
     packed, slots = _pack_masks(masks, H, W)
     mk = prepare(packed, 4)
 
-    def to_b64(t):
-        if t is None:
-            return None
-        arr = t.clamp(0.0, 1.0).mul(255).byte().cpu().numpy()
+    def to_b64(arr):
         return base64.b64encode(arr.tobytes()).decode("ascii")
 
     ph, pw = r.shape[0], r.shape[1]
@@ -652,6 +658,12 @@ def _send_passes_to_frontend(unique_id, rgb, normals, depth, albedo, roughness, 
             "node_id": unique_id,
             "passes": data,
         }, sid)
+
+    files = {"rgb": r, "normals": n, "depth": d, "albedo": a, "roughness": ro}
+    if mk is not None:  # one grey file each: an RGBA file loses colour where alpha is 0
+        files.update({f"mask_{k + 1}": mk[..., k] for k in range(MASK_SLOTS) if slots[k]})
+    return {f"nkd_{name}": [_temp_png_ref(arr, f"nkd_relight_{name}")]
+            for name, arr in files.items() if arr is not None}
 
 
 def _match_size(tensor, target_h, target_w):
@@ -728,11 +740,11 @@ if _HAS_COMFY:
         @classmethod
         def execute(cls, rgb, normals, depth, albedo=None, roughness=None,
                     lights_config="{}", silhouette=None, gobo=None) -> io.NodeOutput:
-            uid = cls.hidden.unique_id
+            uid, ui = cls.hidden.unique_id, {}
             out = _relight(rgb, normals, depth, albedo, roughness, lights_config,
                            unique_id=str(uid) if uid is not None else "",
-                           masks={"mask_1": silhouette, "mask_2": gobo})
-            return io.NodeOutput(out)
+                           masks={"mask_1": silhouette, "mask_2": gobo}, ui=ui)
+            return io.NodeOutput(out, ui=ui)
 
 
 # ---------------------------------------------------------------------------
@@ -989,13 +1001,27 @@ def demo() -> None:
             def send_sync(name, payload, sid):
                 assert sid == "c"
                 sent.update(payload)
-    import sys, types
-    sys.modules["server"] = types.SimpleNamespace(PromptServer=_Srv)
-    try:
-        _send_passes_to_frontend("1", torch.rand(1, H, W, 4), facing, torch.rand(1, H, W, 1),
-                                 None, None, [half, None, None, None])
-    finally:
-        del sys.modules["server"]
+    import os, sys, tempfile, types
+    import numpy as np
+    from PIL import Image
+    stubs = {"server": types.SimpleNamespace(PromptServer=_Srv)}
+    with tempfile.TemporaryDirectory() as td:
+        stubs["folder_paths"] = types.SimpleNamespace(get_temp_directory=lambda: td)
+        sys.modules.update(stubs)
+        try:
+            files = _send_passes_to_frontend("1", torch.rand(1, H, W, 4), facing, torch.rand(1, H, W, 1),
+                                             None, None, [half, None, None, None])
+        finally:
+            for k in stubs:
+                del sys.modules[k]
+        # The same passes as files, which is what a reloaded page gets: same bytes, and only
+        # the masks that are wired.
+        assert set(files) == {"nkd_rgb", "nkd_normals", "nkd_depth", "nkd_mask_1"}, set(files)
+        stored = {k: np.array(Image.open(os.path.join(td, v[0]["filename"]))) for k, v in files.items()}
+        import base64
+        assert stored["nkd_normals"].tobytes() == base64.b64decode(sent["passes"]["normals"])
+        assert (stored["nkd_mask_1"] ==
+                np.frombuffer(base64.b64decode(sent["passes"]["masks"]), np.uint8).reshape(H, W, 4)[..., 0]).all()
     import base64 as _b64
     n_bytes = lambda k: len(_b64.b64decode(sent["passes"][k]))
     assert sent["passes"]["width"] == W and sent["passes"]["height"] == H

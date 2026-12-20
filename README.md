@@ -63,7 +63,7 @@ Restart ComfyUI. Nothing to download, no extra setup.
 
 ## Requirements
 
-ComfyUI with a recent frontend, and `numpy`. Everything else ships with ComfyUI.
+ComfyUI with a recent frontend, `numpy` and `trimesh`. Everything else ships with ComfyUI.
 
 Perspective Rewarp's *Seamless Edges* option uses OpenCV if you have it. Without it, the
 rest of the node works fine.

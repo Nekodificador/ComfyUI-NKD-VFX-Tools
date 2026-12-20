@@ -29,9 +29,9 @@ import torch.nn.functional as F
 
 # Relative import inside the pack; absolute fallback for the standalone check.
 try:
-    from .nkd_vfx_helpers import _alpha_hardness, _mask_grow
+    from .nkd_vfx_helpers import _alpha_hardness, _mask_grow, _source_ui
 except ImportError:  # pragma: no cover - standalone (pack dir on sys.path)
-    from nkd_vfx_helpers import _alpha_hardness, _mask_grow
+    from nkd_vfx_helpers import _alpha_hardness, _mask_grow, _source_ui
 
 # comfy_api only exists inside ComfyUI. Everything above the _HAS_COMFY guard
 # must import standalone so demo() runs with no PYTHONPATH tricks.
@@ -377,14 +377,6 @@ def _apply_lens(image: torch.Tensor, lens: NKDLensData, mode: str,
 
 if _HAS_COMFY:
 
-    # Same push the fSpy editor uses: the plumb-line editor needs the RESOLVED
-    # input image, and reading a filename off the upstream node only ever works
-    # for a directly-connected Load Image. Reused rather than re-written.
-    try:
-        from .nkd_fspy_camera import _send_source_to_widget
-    except ImportError:  # pragma: no cover - standalone (pack dir on sys.path)
-        from nkd_fspy_camera import _send_source_to_widget
-
     @comfytype(io_type="NKD_LENSDATA")
     class NKDLensDataType(ComfyTypeIO):
         Type = NKDLensData
@@ -516,7 +508,6 @@ if _HAS_COMFY:
                                            "straightened alongside the image, or (after a "
                                            "composite) the region that was pasted back."),
                 ],
-                hidden=[io.Hidden.unique_id],   # to target this node's editor
             )
 
         @classmethod
@@ -527,9 +518,6 @@ if _HAS_COMFY:
                     mask=None,
                     lens_data: Optional[NKDLensData] = None) -> io.NodeOutput:
             h, w = int(image.shape[1]), int(image.shape[2])
-            _send_source_to_widget(
-                getattr(getattr(cls, "hidden", None), "unique_id", None),
-                image, event="nkd-lens-source")
             if lens_data is not None:
                 lens = lens_data
                 ref_a = lens.ref_width / float(lens.ref_height)
@@ -555,7 +543,7 @@ if _HAS_COMFY:
                     and lens.background is not None):
                 out, out_mask = _composite_back(image, lens, mask, feather,
                                                 edge_hardness, diff_threshold)
-                return io.NodeOutput(out, lens, out_mask)
+                return io.NodeOutput(out, lens, out_mask, ui=_source_ui(image))
 
             out = _apply_lens(image, lens, mode, ca_red, ca_blue, edge_mode,
                               vignette_amount, vignette_falloff, ca_falloff)
@@ -571,7 +559,7 @@ if _HAS_COMFY:
             else:
                 out_mask = torch.zeros(out.shape[0], out.shape[1], out.shape[2],
                                        device=out.device)
-            return io.NodeOutput(out, lens, out_mask)
+            return io.NodeOutput(out, lens, out_mask, ui=_source_ui(image))
 
 
 # ---------------------------------------------------------------------------

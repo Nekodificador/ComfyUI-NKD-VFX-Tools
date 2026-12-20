@@ -356,6 +356,55 @@ def _safe_name(name: str, default: str) -> str:
     return cleaned or default
 
 
+# ---------------------------------------------------------------------------
+# Images for an editor, sent in the node's `ui` output
+# ---------------------------------------------------------------------------
+def _temp_png_ref(array: np.ndarray, prefix: str) -> dict:
+    """Write an HxWx3 uint8 array to the temp folder; returns the `{filename, subfolder, type}`
+    item a node puts in a top-level list of its `ui`. ComfyUI sends `ui` again when the node is
+    served from cache, so an editor gets its image back on a plain re-run after a reload.
+
+    Named by content: the same pixels are the same file, so a re-run writes nothing and the
+    browser skips the reload."""
+    import hashlib
+    import os
+    import folder_paths
+    from PIL import Image
+    array = np.ascontiguousarray(array)
+    temp_dir = folder_paths.get_temp_directory()
+    os.makedirs(temp_dir, exist_ok=True)  # may not exist yet, or have been cleaned
+    digest = hashlib.sha1(array).hexdigest()[:16]
+    filename = f"{prefix}_{array.shape[1]}x{array.shape[0]}_{digest}.png"
+    path = os.path.join(temp_dir, filename)
+    if not os.path.exists(path):
+        Image.fromarray(array).save(path, compress_level=1)
+    return {"filename": filename, "subfolder": "", "type": "temp"}
+
+
+def _source_ui(image: torch.Tensor) -> dict:
+    """The image a node received, for its editor: the widget can only read a file name off a
+    directly connected Load Image. Lines and corners are placed by eye, so 1024 px is enough."""
+    h, w = int(image.shape[1]), int(image.shape[2])
+    s = image[0:1, ..., :3].float()
+    if s.shape[-1] == 1:
+        s = s.expand(-1, -1, -1, 3)
+    scale = min(1024.0 / h, 1024.0 / w, 1.0)
+    if scale < 1.0:
+        s = _resize(s, max(1, int(w * scale)), max(1, int(h * scale)), mode="area")
+    array = s[0].clamp(0.0, 1.0).mul(255).byte().cpu().numpy()
+    return {"nkd_source": [_temp_png_ref(array, "nkd_source")]}
+
+
+def local_routes_enabled() -> bool:
+    """Whether to register the routes that only work when the browser talks to the machine that
+    runs the node. COMFY_CLOUD=1 or NKD_LOCAL_ROUTES=0 turns them off."""
+    import os
+    truthy = ("1", "true", "yes", "on")
+    if os.environ.get("COMFY_CLOUD", "").strip().lower() in truthy:
+        return False
+    return os.environ.get("NKD_LOCAL_ROUTES", "1").strip().lower() in truthy
+
+
 if __name__ == "__main__":
     import os, tempfile
     with tempfile.TemporaryDirectory() as td:

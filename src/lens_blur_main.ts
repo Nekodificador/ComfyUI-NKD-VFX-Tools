@@ -10,6 +10,7 @@ import { app as comfyApp } from "../../scripts/app.js";
 // @ts-ignore – resolved at runtime by ComfyUI
 import { api } from "../../scripts/api.js";
 import LensBlurCanvas from "@/components/LensBlurCanvas.vue";
+import { uiPasses } from "@/uiImages";
 
 const NODE_NAME = "NKDLensBlurNode";
 const EXT_NAME  = "NKD.LensBlur.Vue";
@@ -166,15 +167,32 @@ comfyApp.registerExtension({
       if (saved && saved !== "{}") instance.deserialise(saved);
 
       // ── Listen for pass data from backend ──────────────────────────
+      let uiLoad = 0;       // only the latest load may land
+      let pushed = false;   // this run's passes already came by the push
+      const showPasses = (p: any) => {
+        // The ResizeObserver re-fits the node height once the canvas
+        // re-lays out at the new proportions.
+        if (p.width > 0 && p.height > 0) previewAspect = p.height / p.width;
+        instance.setPasses(p);
+      };
       const passHandler = (e: Event) => {
         const msg = (e as CustomEvent).detail;
         if (String(msg?.node_id) === String(nodeRef.id) && msg?.passes) {
-          const p = msg.passes;
-          // The ResizeObserver re-fits the node height once the canvas
-          // re-lays out at the new proportions.
-          if (p.width > 0 && p.height > 0) previewAspect = p.height / p.width;
-          instance.setPasses(p);
+          pushed = true;
+          uiLoad++;
+          showPasses(msg.passes);
         }
+      };
+      // The push only leaves from a node that runs. Served from cache (the first run after a
+      // page reload, a switch back to earlier inputs) its passes come as files instead.
+      const origExecuted = this.onExecuted;
+      this.onExecuted = function (this: any, output: any) {
+        origExecuted?.apply(this, arguments as any);
+        const load = ++uiLoad;
+        if (pushed) { pushed = false; return; }
+        uiPasses(output, ["rgb", "depth"])
+          .then((p) => { if (p && load === uiLoad) showPasses(p); })
+          .catch((err) => console.warn("[NKD Lens Blur] could not read the preview passes:", err));
       };
 
       const executingHandler = (e: Event) => {
@@ -186,11 +204,12 @@ comfyApp.registerExtension({
         }
       };
       const doneHandler = () => instance.setProcessing(false);
+      const errorHandler = () => { pushed = false; doneHandler(); };   // no `executed` will follow
 
       api.addEventListener("nkd-blur-passes",  passHandler);
       api.addEventListener("executing",         executingHandler);
       api.addEventListener("executed",          doneHandler);
-      api.addEventListener("execution_error",   doneHandler);
+      api.addEventListener("execution_error",   errorHandler);
 
       const origRemoved = this.onRemoved;
       this.onRemoved = function (this: any) {
@@ -200,7 +219,7 @@ comfyApp.registerExtension({
         api.removeEventListener("nkd-blur-passes",  passHandler);
         api.removeEventListener("executing",         executingHandler);
         api.removeEventListener("executed",          doneHandler);
-        api.removeEventListener("execution_error",   doneHandler);
+        api.removeEventListener("execution_error",   errorHandler);
         vueApp.unmount();
         origRemoved?.apply(this, arguments as any);
       };

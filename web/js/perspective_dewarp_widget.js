@@ -33,56 +33,22 @@ function imageUrl(node) {
   return api.apiURL ? api.apiURL(u) : u;
 }
 
-// The frame the backend resolved for each node, keyed by node id. The filename
-// probe above only works when a Load Image is wired straight in; anything that
-// generates or processes the image has no filename anywhere, so the node pushes
-// its resolved input on execute and this is where it lands.
-const pushedFrames = new Map();
+// The image each node received on its last run, keyed by node. The filename probe above only
+// works when a Load Image is wired straight in; anything that generates or processes the image
+// has no filename anywhere, so the node sends it in its `ui` output.
+const receivedUrl = new WeakMap();
 
-function rgbToDataUrl(bytes, w, h) {
-  const c = document.createElement("canvas");
-  c.width = w; c.height = h;
-  const ctx = c.getContext("2d");
-  if (!ctx) return "";
-  const im = ctx.createImageData(w, h);
-  for (let i = 0, j = 0, n = w * h; i < n; i++) {
-    im.data[j++] = bytes[i * 3];
-    im.data[j++] = bytes[i * 3 + 1];
-    im.data[j++] = bytes[i * 3 + 2];
-    im.data[j++] = 255;
-  }
-  ctx.putImageData(im, 0, 0);
-  return c.toDataURL("image/png");
-}
-
-function storeFrame(d) {
-  if (!d?.img) return "";
-  try {
-    const bin = atob(d.img);
-    const bytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    const url = rgbToDataUrl(bytes, d.width, d.height);
-    pushedFrames.set(String(d.node_id), url);
-    return url;
-  } catch { return ""; }
-}
-
-api.addEventListener("nkd-dewarp-source", (e) => storeFrame(e?.detail));
-
-// The push only fires when the node actually executes, and ComfyUI skips it
-// whenever nothing upstream changed — so ask the backend for the frame it kept.
-async function fetchStoredFrame(nodeId) {
-  try {
-    const res = await api.fetchApi(`/nkd/vfx/source?node_id=${encodeURIComponent(nodeId)}`,
-                                   { cache: "no-store" });
-    return res.ok ? storeFrame(await res.json()) : "";
-  } catch { return ""; }
+function keepReceived(node, output) {
+  const f = output?.nkd_source?.[0];
+  if (!f?.filename) return;
+  const q = new URLSearchParams({ filename: f.filename, type: f.type || "temp", subfolder: f.subfolder || "" });
+  receivedUrl.set(node, api.apiURL(`/view?${q}`));
 }
 
 // Live upstream filename first — it tracks a new file with no run — then the
 // last frame this node resolved.
 function sourceUrl(node) {
-  return imageUrl(node) || pushedFrames.get(String(node.id)) || "";
+  return imageUrl(node) || receivedUrl.get(node) || "";
 }
 
 // Run this node and its upstream dependencies, nothing else. `app.queuePrompt`
@@ -262,7 +228,7 @@ function openModal(node, cornersWidget) {
 
   const ctx = canvas.getContext("2d");
   const dpr = Math.max(window.devicePixelRatio || 1, 1);
-  const imgObj = new Image(); imgObj.crossOrigin = "anonymous";
+  const imgObj = new Image();   // no crossOrigin: only drawn, never read back
   let imgW = 16, imgH = 9;
   if (url) { imgObj.onload = () => { imgW = imgObj.naturalWidth; imgH = imgObj.naturalHeight; draw(); }; imgObj.src = url; }
 
@@ -531,18 +497,15 @@ app.registerExtension({
       const node = this;
       // A native button, not the pill: the pill belongs over a preview, and this node has none.
       this.addWidget("button", "Open Editor", null, () => {
-        void (async () => {
-          if (!sourceUrl(node)) await fetchStoredFrame(String(node.id));
-          if (!sourceUrl(node)) {
-            app.extensionManager?.toast?.add?.({
-              severity: "warn", summary: "Perspective Unwarp",
-              detail: "Connect an image and run this node once (blue play) to load the plate into the editor.",
-              life: 6000,
-            });
-            return;
-          }
-          openModal(node, cornersWidget);
-        })();
+        if (!sourceUrl(node)) {
+          app.extensionManager?.toast?.add?.({
+            severity: "warn", summary: "Perspective Unwarp",
+            detail: "Connect an image and run this node once (blue play) to load the plate into the editor.",
+            life: 6000,
+          });
+          return;
+        }
+        openModal(node, cornersWidget);
       });
 
       // Wire the combos so hiding follows selection, then apply the initial state.
@@ -558,6 +521,11 @@ app.registerExtension({
       }
       updateVisibility(this);
       return r;
+    };
+    const origExecuted = nodeType.prototype.onExecuted;
+    nodeType.prototype.onExecuted = function (output) {
+      origExecuted?.apply(this, arguments);
+      keepReceived(this, output);
     };
     // A workflow loaded from disk restores widget values after creation — re-apply
     // visibility so a saved Metric/Manual/Megapixels selection shows the right rows.

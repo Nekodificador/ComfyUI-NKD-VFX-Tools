@@ -3,7 +3,7 @@
  * The node stays compact: an "Open Viewer" button opens the shared NKD editor modal (see
  * src/nkd_modal.ts — mounted on document.body, so it escapes LiteGraph's node transform; the
  * component supplies only the canvas and its footer controls). The reference photo is whatever the
- * backend resolved, pushed to us on execute — reading a filename off the upstream node only ever
+ * backend resolved, which comes in its `ui` output — reading a filename off the upstream node only ever
  * worked for a directly-connected Load Image. Built with Vite into web/js/fspy_camera_widget.js.
  */
 
@@ -12,6 +12,7 @@ import { app as comfyApp } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 import FSpyWidget from "@/FSpyWidget.vue";
 import { openNkdModal, type NkdModal } from "@/nkd_modal";
+import { uiFile, uiFileUrl } from "@/uiImages";
 
 const NODE_NAME = "NKDfSpyCamera";
 const EXT_NAME = "NKD.fSpyCamera.Vue";
@@ -23,23 +24,6 @@ function imageUrl(value: string): string {
   if (slash >= 0) { subfolder = value.slice(0, slash); filename = value.slice(slash + 1); }
   const q = `/view?filename=${encodeURIComponent(filename)}&type=input&subfolder=${encodeURIComponent(subfolder)}`;
   return (api as any).apiURL ? (api as any).apiURL(q) : q;
-}
-
-/** Raw RGB bytes (as sent by the backend) -> data URL the viewer can load like any image. */
-function rgbToDataUrl(bytes: Uint8Array, w: number, h: number): string {
-  const canvas = document.createElement("canvas");
-  canvas.width = w; canvas.height = h;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return "";
-  const img = ctx.createImageData(w, h);
-  for (let i = 0, j = 0, n = w * h; i < n; i++) {
-    img.data[j++] = bytes[i * 3];
-    img.data[j++] = bytes[i * 3 + 1];
-    img.data[j++] = bytes[i * 3 + 2];
-    img.data[j++] = 255;
-  }
-  ctx.putImageData(img, 0, 0);
-  return canvas.toDataURL("image/png");
 }
 
 function hideWidget(w: any) {
@@ -68,20 +52,15 @@ comfyApp.registerExtension({
       const sIdx = this.inputs?.findIndex((inp: any) => inp.name === "fspy_state");
       if (sIdx !== undefined && sIdx >= 0) this.removeInput(sIdx);
 
-      // The photo the backend actually resolved, pushed on execute. Preferred over the
+      // The photo the backend actually resolved, from its `ui` output. Preferred over the
       // upstream guess below, which only works when a Load Image is wired directly.
       let sentUrl = "";
-      const onSource = (e: any) => {
-        const d = e?.detail;
-        if (!d || String(d.node_id) !== String(self.id)) return;
-        try {
-          const bin = atob(d.img);
-          const bytes = new Uint8Array(bin.length);
-          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-          sentUrl = rgbToDataUrl(bytes, d.width, d.height);
-        } catch { /* ignore malformed */ }
+      const origExecuted = this.onExecuted;
+      this.onExecuted = function (this: any, output: any) {
+        origExecuted?.apply(this, arguments as any);
+        const f = uiFile(output, "nkd_source");
+        if (f) sentUrl = uiFileUrl(f);
       };
-      api.addEventListener("nkd-fspy-source", onSource);
 
       // Fallback: read the filename off a directly-connected Load Image. Anything that
       // processes the image has no such widget — that's what the sent photo is for.
@@ -144,7 +123,6 @@ comfyApp.registerExtension({
 
       const origRemoved = this.onRemoved;
       this.onRemoved = function (this: any) {
-        api.removeEventListener("nkd-fspy-source", onSource);
         modal?.close();          // cascades into teardown(); no-op if already shut
         teardown();              // …and covers the modal-never-opened case
         origRemoved?.apply(this, arguments as any);

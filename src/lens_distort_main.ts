@@ -6,7 +6,7 @@
  * the node's widgets, so the editor is a way to FILL the widgets, never a
  * separate source of truth.
  *
- * The photo comes from the backend on execute (event "nkd-lens-source"), with a
+ * The photo comes from the backend in the node's `ui` output, with a
  * fallback to a directly-connected Load Image — same two-tier approach as fSpy,
  * because the input here is usually a generated image with no filename anywhere.
  */
@@ -15,6 +15,7 @@ import { app as comfyApp } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 import LensDistortWidget from "@/LensDistortWidget.vue";
 import { openNkdModal, type NkdModal } from "@/nkd_modal";
+import { uiFile, uiFileUrl } from "@/uiImages";
 import { queueNode } from "@/queueNode";
 
 const NODE_NAME = "NKDLensDistort";
@@ -29,22 +30,6 @@ function imageUrl(value: string): string {
   if (slash >= 0) { subfolder = value.slice(0, slash); filename = value.slice(slash + 1); }
   const q = `/view?filename=${encodeURIComponent(filename)}&type=input&subfolder=${encodeURIComponent(subfolder)}`;
   return (api as any).apiURL ? (api as any).apiURL(q) : q;
-}
-
-function rgbToDataUrl(bytes: Uint8Array, w: number, h: number): string {
-  const canvas = document.createElement("canvas");
-  canvas.width = w; canvas.height = h;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return "";
-  const im = ctx.createImageData(w, h);
-  for (let i = 0, j = 0, n = w * h; i < n; i++) {
-    im.data[j++] = bytes[i * 3];
-    im.data[j++] = bytes[i * 3 + 1];
-    im.data[j++] = bytes[i * 3 + 2];
-    im.data[j++] = 255;
-  }
-  ctx.putImageData(im, 0, 0);
-  return canvas.toDataURL("image/png");
 }
 
 function hideWidget(w: any) {
@@ -76,17 +61,12 @@ comfyApp.registerExtension({
       const wid = (name: string) => self.widgets?.find((w: any) => w.name === name);
 
       let sentUrl = "";
-      const onSource = (e: any) => {
-        const d = e?.detail;
-        if (!d || String(d.node_id) !== String(self.id)) return;
-        try {
-          const bin = atob(d.img);
-          const bytes = new Uint8Array(bin.length);
-          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-          sentUrl = rgbToDataUrl(bytes, d.width, d.height);
-        } catch { /* ignore malformed */ }
+      const origExecuted = this.onExecuted;
+      this.onExecuted = function (this: any, output: any) {
+        origExecuted?.apply(this, arguments as any);
+        const f = uiFile(output, "nkd_source");
+        if (f) sentUrl = uiFileUrl(f);
       };
-      api.addEventListener("nkd-lens-source", onSource);
 
       function upstreamUrl(): string {
         const slot = self.inputs?.find((i: any) => i.name === "image");
@@ -164,7 +144,6 @@ comfyApp.registerExtension({
 
       const origRemoved = this.onRemoved;
       this.onRemoved = function (this: any) {
-        api.removeEventListener("nkd-lens-source", onSource);
         modal?.close();
         teardown();
         origRemoved?.apply(this, arguments as any);
