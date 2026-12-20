@@ -59,6 +59,10 @@ Restart ComfyUI. Nothing to download, no extra setup.
 | [😺NKD Lens Distort](docs/lens-distort.md) | Barrel and pincushion, chromatic aberration, vignette and anamorphic squeeze, applied or removed. |
 | [😺NKD Mask Scheduler](docs/mask-scheduler.md) | Turns one mask into a batch that fades over a list of values, so its strength can follow a curve. |
 
+Two example workflows use all of them, in ComfyUI's **Templates** browser under this pack or in
+[`example_workflows`](example_workflows): one for lens, perspective and camera, which runs as it
+is, and one for light, focus and 3D, which needs a MoGe model (link inside).
+
 ---
 
 ## Requirements

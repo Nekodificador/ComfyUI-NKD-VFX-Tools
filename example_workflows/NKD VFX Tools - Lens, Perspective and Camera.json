@@ -1,0 +1,1851 @@
+{
+  "id": "920c2332-7e6b-5a79-9897-25257de8a151",
+  "revision": 0,
+  "last_node_id": 17,
+  "last_link_id": 16,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "MarkdownNote",
+      "pos": [
+        -420,
+        0
+      ],
+      "size": [
+        380,
+        150
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "properties": {},
+      "inputs": [],
+      "outputs": [],
+      "title": "Required nodes",
+      "widgets_values": [
+        "- [ComfyUI-NKD-VFX-Tools](https://github.com/Nekodificador/ComfyUI-NKD-VFX-Tools)\n\nEverything else is part of ComfyUI."
+      ],
+      "widgets_values_named": {
+        "text": "- [ComfyUI-NKD-VFX-Tools](https://github.com/Nekodificador/ComfyUI-NKD-VFX-Tools)\n\nEverything else is part of ComfyUI."
+      },
+      "color": "#432",
+      "bgcolor": "#653"
+    },
+    {
+      "id": 2,
+      "type": "MarkdownNote",
+      "pos": [
+        -420,
+        200
+      ],
+      "size": [
+        380,
+        420
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "properties": {},
+      "inputs": [],
+      "outputs": [],
+      "title": "What this does",
+      "widgets_values": [
+        "**Lens and perspective.** Straightens the lens, flattens the region you mark with four corners, edits it, puts it back in perspective and bends the lens again. The blur stands in for your own edit: replace it with an inpaint.\n\n**Camera.** Draw lines over the photo to solve its camera, then get the move to another camera as text for a camera-control prompt.\n\n**Mask over time.** Turns numbers into mask strength. Plug in a curve with one value per frame to animate it.\n\nOpen the editors with the **Open Editor** button, after running once."
+      ],
+      "widgets_values_named": {
+        "text": "**Lens and perspective.** Straightens the lens, flattens the region you mark with four corners, edits it, puts it back in perspective and bends the lens again. The blur stands in for your own edit: replace it with an inpaint.\n\n**Camera.** Draw lines over the photo to solve its camera, then get the move to another camera as text for a camera-control prompt.\n\n**Mask over time.** Turns numbers into mask strength. Plug in a curve with one value per frame to animate it.\n\nOpen the editors with the **Open Editor** button, after running once."
+      },
+      "color": "#432",
+      "bgcolor": "#653"
+    },
+    {
+      "id": 3,
+      "type": "LoadImage",
+      "pos": [
+        0,
+        60
+      ],
+      "size": [
+        300,
+        340
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "LoadImage"
+      },
+      "inputs": [
+        {
+          "localized_name": "imagen",
+          "name": "image",
+          "type": "COMBO",
+          "widget": {
+            "name": "image"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "IMAGEN",
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            1,
+            9,
+            13
+          ]
+        },
+        {
+          "localized_name": "MASK",
+          "name": "MASK",
+          "type": "MASK",
+          "links": null
+        }
+      ],
+      "widgets_values": [
+        "example.png",
+        "image"
+      ],
+      "widgets_values_named": {
+        "image": "example.png",
+        "upload": "image"
+      }
+    },
+    {
+      "id": 4,
+      "type": "NKDLensDistort",
+      "pos": [
+        360,
+        60
+      ],
+      "size": [
+        300,
+        620
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "NKDLensDistort"
+      },
+      "inputs": [
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "IMAGE",
+          "link": 1
+        },
+        {
+          "localized_name": "Mode",
+          "name": "mode",
+          "type": "COMBO",
+          "widget": {
+            "name": "mode"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "k1",
+          "name": "k1",
+          "type": "FLOAT",
+          "widget": {
+            "name": "k1"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "k2",
+          "name": "k2",
+          "type": "FLOAT",
+          "widget": {
+            "name": "k2"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "k3",
+          "name": "k3",
+          "type": "FLOAT",
+          "widget": {
+            "name": "k3"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "p1",
+          "name": "p1",
+          "type": "FLOAT",
+          "widget": {
+            "name": "p1"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "p2",
+          "name": "p2",
+          "type": "FLOAT",
+          "widget": {
+            "name": "p2"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "Center X",
+          "name": "center_x",
+          "type": "FLOAT",
+          "widget": {
+            "name": "center_x"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "Center Y",
+          "name": "center_y",
+          "type": "FLOAT",
+          "widget": {
+            "name": "center_y"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "Anamorphic Squeeze",
+          "name": "squeeze",
+          "type": "FLOAT",
+          "widget": {
+            "name": "squeeze"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "Zoom (direction follows Mode)",
+          "name": "zoom",
+          "type": "FLOAT",
+          "widget": {
+            "name": "zoom"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "CA Red",
+          "name": "ca_red",
+          "type": "FLOAT",
+          "widget": {
+            "name": "ca_red"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "CA Blue",
+          "name": "ca_blue",
+          "type": "FLOAT",
+          "widget": {
+            "name": "ca_blue"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "CA Falloff",
+          "name": "ca_falloff",
+          "type": "FLOAT",
+          "widget": {
+            "name": "ca_falloff"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "Vignette Amount",
+          "name": "vignette_amount",
+          "type": "FLOAT",
+          "widget": {
+            "name": "vignette_amount"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "Vignette Falloff",
+          "name": "vignette_falloff",
+          "type": "FLOAT",
+          "widget": {
+            "name": "vignette_falloff"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "Edges",
+          "name": "edge_mode",
+          "type": "COMBO",
+          "widget": {
+            "name": "edge_mode"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "Composite Over Plate",
+          "name": "composite",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "composite"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "Composite Feather",
+          "name": "feather",
+          "type": "INT",
+          "widget": {
+            "name": "feather"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "Composite Edge Hardness",
+          "name": "edge_hardness",
+          "type": "FLOAT",
+          "widget": {
+            "name": "edge_hardness"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "Auto-mask Threshold",
+          "name": "diff_threshold",
+          "type": "FLOAT",
+          "widget": {
+            "name": "diff_threshold"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "mask",
+          "name": "mask",
+          "shape": 7,
+          "type": "MASK",
+          "link": null
+        },
+        {
+          "localized_name": "lens_data",
+          "name": "lens_data",
+          "shape": 7,
+          "type": "NKD_LENSDATA",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            2
+          ]
+        },
+        {
+          "localized_name": "lens_data",
+          "name": "lens_data",
+          "type": "NKD_LENSDATA",
+          "links": [
+            7
+          ]
+        },
+        {
+          "localized_name": "mask",
+          "name": "mask",
+          "type": "MASK",
+          "links": null
+        }
+      ],
+      "widgets_values": [
+        "{}",
+        "undistort",
+        -0.08,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        2.5,
+        "black",
+        true,
+        8,
+        0,
+        0.02,
+        null
+      ],
+      "widgets_values_named": {
+        "lens_state": "{}",
+        "mode": "undistort",
+        "k1": -0.08,
+        "k2": 0,
+        "k3": 0,
+        "p1": 0,
+        "p2": 0,
+        "center_x": 0,
+        "center_y": 0,
+        "squeeze": 1,
+        "zoom": 1,
+        "ca_red": 1,
+        "ca_blue": 1,
+        "ca_falloff": 1,
+        "vignette_amount": 0,
+        "vignette_falloff": 2.5,
+        "edge_mode": "black",
+        "composite": true,
+        "feather": 8,
+        "edge_hardness": 0,
+        "diff_threshold": 0.02,
+        "Open Editor": null
+      }
+    },
+    {
+      "id": 5,
+      "type": "NKDPerspectiveUnwarp",
+      "pos": [
+        720,
+        60
+      ],
+      "size": [
+        300,
+        520
+      ],
+      "flags": {},
+      "order": 8,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "NKDPerspectiveUnwarp"
+      },
+      "inputs": [
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "IMAGE",
+          "link": 2
+        },
+        {
+          "localized_name": "Aspect Source",
+          "name": "aspect_source",
+          "type": "COMBO",
+          "widget": {
+            "name": "aspect_source"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "Manual Ratio W",
+          "name": "manual_ratio_w",
+          "type": "FLOAT",
+          "widget": {
+            "name": "manual_ratio_w"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "Manual Ratio H",
+          "name": "manual_ratio_h",
+          "type": "FLOAT",
+          "widget": {
+            "name": "manual_ratio_h"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "Resolution Mode",
+          "name": "resolution_mode",
+          "type": "COMBO",
+          "widget": {
+            "name": "resolution_mode"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "Longest Side",
+          "name": "longest_side",
+          "type": "INT",
+          "widget": {
+            "name": "longest_side"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "Megapixels",
+          "name": "megapixels",
+          "type": "FLOAT",
+          "widget": {
+            "name": "megapixels"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "Focal Length (mm)",
+          "name": "focal_length_mm",
+          "shape": 7,
+          "type": "FLOAT",
+          "widget": {
+            "name": "focal_length_mm"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            3
+          ]
+        },
+        {
+          "localized_name": "warp_data",
+          "name": "warp_data",
+          "type": "NKD_WARPDATA",
+          "links": [
+            5
+          ]
+        }
+      ],
+      "widgets_values": [
+        "{\"corners\": [[0.15, 0.15], [0.85, 0.2], [0.8, 0.85], [0.2, 0.8]]}",
+        "Auto",
+        1,
+        1,
+        "Longest Side",
+        512,
+        1,
+        35,
+        null
+      ],
+      "widgets_values_named": {
+        "corners": "{\"corners\": [[0.15, 0.15], [0.85, 0.2], [0.8, 0.85], [0.2, 0.8]]}",
+        "aspect_source": "Auto",
+        "manual_ratio_w": 1,
+        "manual_ratio_h": 1,
+        "resolution_mode": "Longest Side",
+        "longest_side": 512,
+        "megapixels": 1,
+        "focal_length_mm": 35,
+        "Open Editor": null
+      }
+    },
+    {
+      "id": 6,
+      "type": "ImageBlur",
+      "pos": [
+        1080,
+        60
+      ],
+      "size": [
+        260,
+        90
+      ],
+      "flags": {},
+      "order": 11,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "ImageBlur"
+      },
+      "inputs": [
+        {
+          "localized_name": "imagen",
+          "name": "image",
+          "type": "IMAGE,MASK",
+          "link": 3
+        },
+        {
+          "localized_name": "radio_de_desenfoque",
+          "name": "blur_radius",
+          "type": "INT",
+          "widget": {
+            "name": "blur_radius"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "sigma",
+          "name": "sigma",
+          "type": "FLOAT",
+          "widget": {
+            "name": "sigma"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "desenfocado",
+          "name": "blurred",
+          "type": "IMAGE",
+          "links": [
+            4
+          ]
+        }
+      ],
+      "widgets_values": [
+        8,
+        4
+      ],
+      "widgets_values_named": {
+        "blur_radius": 8,
+        "sigma": 4
+      }
+    },
+    {
+      "id": 7,
+      "type": "NKDPerspectiveRewarp",
+      "pos": [
+        1080,
+        220
+      ],
+      "size": [
+        300,
+        260
+      ],
+      "flags": {},
+      "order": 14,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "NKDPerspectiveRewarp"
+      },
+      "inputs": [
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "IMAGE",
+          "link": 4
+        },
+        {
+          "localized_name": "warp_data",
+          "name": "warp_data",
+          "type": "NKD_WARPDATA",
+          "link": 5
+        },
+        {
+          "localized_name": "Feather",
+          "name": "feather",
+          "type": "INT",
+          "widget": {
+            "name": "feather"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "Edge Hardness",
+          "name": "edge_hardness",
+          "type": "FLOAT",
+          "widget": {
+            "name": "edge_hardness"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "Match Colors",
+          "name": "match_colors",
+          "type": "FLOAT",
+          "widget": {
+            "name": "match_colors"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "Seamless Edges",
+          "name": "seamless_edges",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "seamless_edges"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "Transparent Background",
+          "name": "transparent_bg",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "transparent_bg"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            6
+          ]
+        },
+        {
+          "localized_name": "mask",
+          "name": "mask",
+          "type": "MASK",
+          "links": null
+        }
+      ],
+      "widgets_values": [
+        8,
+        0,
+        0,
+        false,
+        false
+      ],
+      "widgets_values_named": {
+        "feather": 8,
+        "edge_hardness": 0,
+        "match_colors": 0,
+        "seamless_edges": false,
+        "transparent_bg": false
+      }
+    },
+    {
+      "id": 8,
+      "type": "NKDLensDistort",
+      "pos": [
+        1440,
+        60
+      ],
+      "size": [
+        300,
+        620
+      ],
+      "flags": {},
+      "order": 15,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "NKDLensDistort"
+      },
+      "inputs": [
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "IMAGE",
+          "link": 6
+        },
+        {
+          "localized_name": "Mode",
+          "name": "mode",
+          "type": "COMBO",
+          "widget": {
+            "name": "mode"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "k1",
+          "name": "k1",
+          "type": "FLOAT",
+          "widget": {
+            "name": "k1"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "k2",
+          "name": "k2",
+          "type": "FLOAT",
+          "widget": {
+            "name": "k2"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "k3",
+          "name": "k3",
+          "type": "FLOAT",
+          "widget": {
+            "name": "k3"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "p1",
+          "name": "p1",
+          "type": "FLOAT",
+          "widget": {
+            "name": "p1"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "p2",
+          "name": "p2",
+          "type": "FLOAT",
+          "widget": {
+            "name": "p2"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "Center X",
+          "name": "center_x",
+          "type": "FLOAT",
+          "widget": {
+            "name": "center_x"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "Center Y",
+          "name": "center_y",
+          "type": "FLOAT",
+          "widget": {
+            "name": "center_y"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "Anamorphic Squeeze",
+          "name": "squeeze",
+          "type": "FLOAT",
+          "widget": {
+            "name": "squeeze"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "Zoom (direction follows Mode)",
+          "name": "zoom",
+          "type": "FLOAT",
+          "widget": {
+            "name": "zoom"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "CA Red",
+          "name": "ca_red",
+          "type": "FLOAT",
+          "widget": {
+            "name": "ca_red"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "CA Blue",
+          "name": "ca_blue",
+          "type": "FLOAT",
+          "widget": {
+            "name": "ca_blue"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "CA Falloff",
+          "name": "ca_falloff",
+          "type": "FLOAT",
+          "widget": {
+            "name": "ca_falloff"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "Vignette Amount",
+          "name": "vignette_amount",
+          "type": "FLOAT",
+          "widget": {
+            "name": "vignette_amount"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "Vignette Falloff",
+          "name": "vignette_falloff",
+          "type": "FLOAT",
+          "widget": {
+            "name": "vignette_falloff"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "Edges",
+          "name": "edge_mode",
+          "type": "COMBO",
+          "widget": {
+            "name": "edge_mode"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "Composite Over Plate",
+          "name": "composite",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "composite"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "Composite Feather",
+          "name": "feather",
+          "type": "INT",
+          "widget": {
+            "name": "feather"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "Composite Edge Hardness",
+          "name": "edge_hardness",
+          "type": "FLOAT",
+          "widget": {
+            "name": "edge_hardness"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "Auto-mask Threshold",
+          "name": "diff_threshold",
+          "type": "FLOAT",
+          "widget": {
+            "name": "diff_threshold"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "mask",
+          "name": "mask",
+          "shape": 7,
+          "type": "MASK",
+          "link": null
+        },
+        {
+          "localized_name": "lens_data",
+          "name": "lens_data",
+          "shape": 7,
+          "type": "NKD_LENSDATA",
+          "link": 7
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            8
+          ]
+        },
+        {
+          "localized_name": "lens_data",
+          "name": "lens_data",
+          "type": "NKD_LENSDATA",
+          "links": null
+        },
+        {
+          "localized_name": "mask",
+          "name": "mask",
+          "type": "MASK",
+          "links": null
+        }
+      ],
+      "widgets_values": [
+        "{}",
+        "distort",
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        2.5,
+        "black",
+        true,
+        8,
+        0,
+        0.02,
+        null
+      ],
+      "widgets_values_named": {
+        "lens_state": "{}",
+        "mode": "distort",
+        "k1": 0,
+        "k2": 0,
+        "k3": 0,
+        "p1": 0,
+        "p2": 0,
+        "center_x": 0,
+        "center_y": 0,
+        "squeeze": 1,
+        "zoom": 1,
+        "ca_red": 1,
+        "ca_blue": 1,
+        "ca_falloff": 1,
+        "vignette_amount": 0,
+        "vignette_falloff": 2.5,
+        "edge_mode": "black",
+        "composite": true,
+        "feather": 8,
+        "edge_hardness": 0,
+        "diff_threshold": 0.02,
+        "Open Editor": null
+      }
+    },
+    {
+      "id": 9,
+      "type": "PreviewImage",
+      "pos": [
+        1800,
+        60
+      ],
+      "size": [
+        360,
+        400
+      ],
+      "flags": {},
+      "order": 16,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "PreviewImage"
+      },
+      "inputs": [
+        {
+          "localized_name": "imágenes",
+          "name": "images",
+          "type": "IMAGE",
+          "link": 8
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "images",
+          "name": "images",
+          "type": "IMAGE",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "NKDfSpyCamera",
+      "pos": [
+        360,
+        800
+      ],
+      "size": [
+        300,
+        220
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "NKDfSpyCamera"
+      },
+      "inputs": [
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "IMAGE",
+          "link": 9
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "camera_info",
+          "name": "camera_info",
+          "type": "LOAD3D_CAMERA",
+          "links": [
+            10
+          ]
+        },
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "IMAGE",
+          "links": null
+        },
+        {
+          "localized_name": "fov_vertical",
+          "name": "fov_vertical",
+          "type": "FLOAT",
+          "links": null
+        },
+        {
+          "localized_name": "focal_length_mm",
+          "name": "focal_length_mm",
+          "type": "FLOAT",
+          "links": null
+        },
+        {
+          "localized_name": "width",
+          "name": "width",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "localized_name": "height",
+          "name": "height",
+          "type": "INT",
+          "links": null
+        }
+      ],
+      "widgets_values": [
+        "{\"mode\": \"2point\", \"vp1\": [[0.15, 0.35], [0.45, 0.3], [0.15, 0.65], [0.45, 0.7]], \"vp2\": [[0.55, 0.3], [0.85, 0.35], [0.55, 0.7], [0.85, 0.65]], \"principalPoint\": {\"mode\": \"center\"}, \"vp1Axis\": \"x+\", \"vp2Axis\": \"z+\", \"origin\": [0.5, 0.5], \"distance\": 5.0}",
+        null
+      ],
+      "widgets_values_named": {
+        "fspy_state": "{\"mode\": \"2point\", \"vp1\": [[0.15, 0.35], [0.45, 0.3], [0.15, 0.65], [0.45, 0.7]], \"vp2\": [[0.55, 0.3], [0.85, 0.35], [0.55, 0.7], [0.85, 0.65]], \"principalPoint\": {\"mode\": \"center\"}, \"vp1Axis\": \"x+\", \"vp2Axis\": \"z+\", \"origin\": [0.5, 0.5], \"distance\": 5.0}",
+        "Open Editor": null
+      }
+    },
+    {
+      "id": 11,
+      "type": "CreateCameraInfo",
+      "pos": [
+        360,
+        1080
+      ],
+      "size": [
+        300,
+        340
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "CreateCameraInfo"
+      },
+      "inputs": [
+        {
+          "localized_name": "giro",
+          "name": "mode.yaw",
+          "type": "FLOAT",
+          "widget": {
+            "name": "mode.yaw"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "inclinación",
+          "name": "mode.pitch",
+          "type": "FLOAT",
+          "widget": {
+            "name": "mode.pitch"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "distancia",
+          "name": "mode.distance",
+          "type": "FLOAT",
+          "widget": {
+            "name": "mode.distance"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "modo",
+          "name": "mode",
+          "type": "COMFY_DYNAMICCOMBO_V3",
+          "widget": {
+            "name": "mode"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "objetivo_x",
+          "name": "target_x",
+          "type": "FLOAT",
+          "widget": {
+            "name": "target_x"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "objetivo_y",
+          "name": "target_y",
+          "type": "FLOAT",
+          "widget": {
+            "name": "target_y"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "objetivo_z",
+          "name": "target_z",
+          "type": "FLOAT",
+          "widget": {
+            "name": "target_z"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "rotación",
+          "name": "roll",
+          "type": "FLOAT",
+          "widget": {
+            "name": "roll"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "fov",
+          "name": "fov",
+          "type": "FLOAT",
+          "widget": {
+            "name": "fov"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "zoom",
+          "name": "zoom",
+          "type": "FLOAT",
+          "widget": {
+            "name": "zoom"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "tipo_de_cámara",
+          "name": "camera_type",
+          "type": "COMBO",
+          "widget": {
+            "name": "camera_type"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "estado_de_camera_info",
+          "name": "camera_info_state",
+          "shape": 7,
+          "type": "CAMERA_INFO_STATE",
+          "widget": {
+            "name": "camera_info_state"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "mesh",
+          "name": "mesh",
+          "shape": 7,
+          "type": "MESH",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "camera_info",
+          "name": "camera_info",
+          "type": "LOAD3D_CAMERA",
+          "links": [
+            11
+          ]
+        }
+      ],
+      "widgets_values": [
+        "orbit",
+        35,
+        30,
+        4,
+        0,
+        0,
+        0,
+        0,
+        35,
+        1,
+        "perspective"
+      ],
+      "widgets_values_named": {
+        "mode": "orbit",
+        "mode.yaw": 35,
+        "mode.pitch": 30,
+        "mode.distance": 4,
+        "target_x": 0,
+        "target_y": 0,
+        "target_z": 0,
+        "roll": 0,
+        "fov": 35,
+        "zoom": 1,
+        "camera_type": "perspective"
+      }
+    },
+    {
+      "id": 12,
+      "type": "NKDCameraDeltaPrompt",
+      "pos": [
+        720,
+        800
+      ],
+      "size": [
+        360,
+        320
+      ],
+      "flags": {},
+      "order": 9,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "NKDCameraDeltaPrompt"
+      },
+      "inputs": [
+        {
+          "localized_name": "camera_from",
+          "name": "camera_from",
+          "type": "LOAD3D_CAMERA",
+          "link": 10
+        },
+        {
+          "localized_name": "camera_to",
+          "name": "camera_to",
+          "type": "LOAD3D_CAMERA",
+          "link": 11
+        },
+        {
+          "localized_name": "template",
+          "name": "template",
+          "type": "STRING",
+          "widget": {
+            "name": "template"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "space",
+          "name": "space",
+          "type": "COMBO",
+          "widget": {
+            "name": "space"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "scale",
+          "name": "scale",
+          "type": "FLOAT",
+          "widget": {
+            "name": "scale"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "decimals",
+          "name": "decimals",
+          "type": "INT",
+          "widget": {
+            "name": "decimals"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "flip_z",
+          "name": "flip_z",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "flip_z"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "flip_rotation",
+          "name": "flip_rotation",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "flip_rotation"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "prompt",
+          "name": "prompt",
+          "type": "STRING",
+          "links": [
+            12
+          ]
+        }
+      ],
+      "widgets_values": [
+        "Referring to the scene in image 1, restore the perspective of the scene in image 2. Repair the perspective and missing areas. The camera has moved by: {camera}",
+        "camera",
+        1,
+        3,
+        false,
+        false
+      ],
+      "widgets_values_named": {
+        "template": "Referring to the scene in image 1, restore the perspective of the scene in image 2. Repair the perspective and missing areas. The camera has moved by: {camera}",
+        "space": "camera",
+        "scale": 1,
+        "decimals": 3,
+        "flip_z": false,
+        "flip_rotation": false
+      }
+    },
+    {
+      "id": 13,
+      "type": "PreviewAny",
+      "pos": [
+        1140,
+        800
+      ],
+      "size": [
+        360,
+        160
+      ],
+      "flags": {},
+      "order": 12,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "PreviewAny"
+      },
+      "inputs": [
+        {
+          "localized_name": "fuente",
+          "name": "source",
+          "type": "*",
+          "link": 12
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "CADENA",
+          "name": "STRING",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "widgets_values": [],
+      "widgets_values_named": {}
+    },
+    {
+      "id": 14,
+      "type": "ImageToMask",
+      "pos": [
+        1600,
+        800
+      ],
+      "size": [
+        260,
+        60
+      ],
+      "flags": {},
+      "order": 7,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "ImageToMask"
+      },
+      "inputs": [
+        {
+          "localized_name": "imagen",
+          "name": "image",
+          "type": "IMAGE",
+          "link": 13
+        },
+        {
+          "localized_name": "canal",
+          "name": "channel",
+          "type": "COMBO",
+          "widget": {
+            "name": "channel"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "MASK",
+          "name": "MASK",
+          "type": "MASK",
+          "links": [
+            14
+          ]
+        }
+      ],
+      "widgets_values": [
+        "red"
+      ],
+      "widgets_values_named": {
+        "channel": "red"
+      }
+    },
+    {
+      "id": 15,
+      "type": "PrimitiveFloat",
+      "pos": [
+        1600,
+        920
+      ],
+      "size": [
+        260,
+        60
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "PrimitiveFloat"
+      },
+      "inputs": [
+        {
+          "localized_name": "valor",
+          "name": "value",
+          "type": "FLOAT",
+          "widget": {
+            "name": "value"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "FLOTANTE",
+          "name": "FLOAT",
+          "type": "FLOAT",
+          "links": [
+            15
+          ]
+        }
+      ],
+      "widgets_values": [
+        0.5
+      ],
+      "widgets_values_named": {
+        "value": 0.5
+      }
+    },
+    {
+      "id": 16,
+      "type": "NKDMaskScheduler",
+      "pos": [
+        1920,
+        800
+      ],
+      "size": [
+        300,
+        200
+      ],
+      "flags": {},
+      "order": 10,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "NKDMaskScheduler"
+      },
+      "inputs": [
+        {
+          "localized_name": "schedule",
+          "name": "schedule",
+          "type": "FLOAT",
+          "link": 15
+        },
+        {
+          "localized_name": "width",
+          "name": "width",
+          "type": "INT",
+          "widget": {
+            "name": "width"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "height",
+          "name": "height",
+          "type": "INT",
+          "widget": {
+            "name": "height"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "value",
+          "name": "value",
+          "type": "FLOAT",
+          "widget": {
+            "name": "value"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "mask",
+          "name": "mask",
+          "shape": 7,
+          "type": "MASK",
+          "link": 14
+        },
+        {
+          "localized_name": "normalize",
+          "name": "normalize",
+          "shape": 7,
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "normalize"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "invert",
+          "name": "invert",
+          "shape": 7,
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "invert"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "mask",
+          "name": "mask",
+          "type": "MASK",
+          "links": [
+            16
+          ]
+        }
+      ],
+      "widgets_values": [
+        512,
+        512,
+        1,
+        false,
+        false
+      ],
+      "widgets_values_named": {
+        "width": 512,
+        "height": 512,
+        "value": 1,
+        "normalize": false,
+        "invert": false
+      }
+    },
+    {
+      "id": 17,
+      "type": "MaskPreview",
+      "pos": [
+        2280,
+        800
+      ],
+      "size": [
+        300,
+        300
+      ],
+      "flags": {},
+      "order": 13,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "MaskPreview"
+      },
+      "inputs": [
+        {
+          "localized_name": "máscara",
+          "name": "mask",
+          "type": "MASK",
+          "link": 16
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "mask",
+          "name": "mask",
+          "type": "MASK",
+          "links": null
+        }
+      ]
+    }
+  ],
+  "links": [
+    [
+      1,
+      3,
+      0,
+      4,
+      0,
+      "IMAGE"
+    ],
+    [
+      2,
+      4,
+      0,
+      5,
+      0,
+      "IMAGE"
+    ],
+    [
+      3,
+      5,
+      0,
+      6,
+      0,
+      "IMAGE"
+    ],
+    [
+      4,
+      6,
+      0,
+      7,
+      0,
+      "IMAGE"
+    ],
+    [
+      5,
+      5,
+      1,
+      7,
+      1,
+      "NKD_WARPDATA"
+    ],
+    [
+      6,
+      7,
+      0,
+      8,
+      0,
+      "IMAGE"
+    ],
+    [
+      7,
+      4,
+      1,
+      8,
+      22,
+      "NKD_LENSDATA"
+    ],
+    [
+      8,
+      8,
+      0,
+      9,
+      0,
+      "IMAGE"
+    ],
+    [
+      9,
+      3,
+      0,
+      10,
+      0,
+      "IMAGE"
+    ],
+    [
+      10,
+      10,
+      0,
+      12,
+      0,
+      "LOAD3D_CAMERA"
+    ],
+    [
+      11,
+      11,
+      0,
+      12,
+      1,
+      "LOAD3D_CAMERA"
+    ],
+    [
+      12,
+      12,
+      0,
+      13,
+      0,
+      "STRING"
+    ],
+    [
+      13,
+      3,
+      0,
+      14,
+      0,
+      "IMAGE"
+    ],
+    [
+      14,
+      14,
+      0,
+      16,
+      4,
+      "MASK"
+    ],
+    [
+      15,
+      15,
+      0,
+      16,
+      0,
+      "FLOAT"
+    ],
+    [
+      16,
+      16,
+      0,
+      17,
+      0,
+      "MASK"
+    ]
+  ],
+  "groups": [
+    {
+      "id": 1,
+      "title": "Photo",
+      "bounding": [
+        -20,
+        -20,
+        340,
+        460
+      ],
+      "color": "#3f5159",
+      "flags": {}
+    },
+    {
+      "id": 2,
+      "title": "Lens and perspective",
+      "bounding": [
+        340,
+        -20,
+        1840,
+        760
+      ],
+      "color": "#3f5159",
+      "flags": {}
+    },
+    {
+      "id": 3,
+      "title": "Camera",
+      "bounding": [
+        340,
+        720,
+        1180,
+        740
+      ],
+      "color": "#3f5159",
+      "flags": {}
+    },
+    {
+      "id": 4,
+      "title": "Mask over time",
+      "bounding": [
+        1580,
+        720,
+        1020,
+        420
+      ],
+      "color": "#3f5159",
+      "flags": {}
+    }
+  ],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 1,
+      "offset": [
+        0,
+        0
+      ]
+    }
+  },
+  "version": 0.4
+}

@@ -1,0 +1,1867 @@
+{
+  "id": "be751f32-ab3e-5bc5-9f1b-e6d290343c9f",
+  "revision": 0,
+  "last_node_id": 20,
+  "last_link_id": 25,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "MarkdownNote",
+      "pos": [
+        -420,
+        0
+      ],
+      "size": [
+        380,
+        230
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "properties": {},
+      "inputs": [],
+      "outputs": [],
+      "title": "Required nodes",
+      "widgets_values": [
+        "- [ComfyUI-NKD-VFX-Tools](https://github.com/Nekodificador/ComfyUI-NKD-VFX-Tools)\n\nEverything else is part of ComfyUI.\n\n## Models\n\n- [moge_2_vitl_normal_fp16.safetensors](https://huggingface.co/Comfy-Org/MoGe/resolve/main/geometry_estimation/moge_2_vitl_normal_fp16.safetensors) in `models/geometry_estimation`"
+      ],
+      "widgets_values_named": {
+        "text": "- [ComfyUI-NKD-VFX-Tools](https://github.com/Nekodificador/ComfyUI-NKD-VFX-Tools)\n\nEverything else is part of ComfyUI.\n\n## Models\n\n- [moge_2_vitl_normal_fp16.safetensors](https://huggingface.co/Comfy-Org/MoGe/resolve/main/geometry_estimation/moge_2_vitl_normal_fp16.safetensors) in `models/geometry_estimation`"
+      },
+      "color": "#432",
+      "bgcolor": "#653"
+    },
+    {
+      "id": 2,
+      "type": "MarkdownNote",
+      "pos": [
+        -420,
+        280
+      ],
+      "size": [
+        380,
+        420
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "properties": {},
+      "inputs": [],
+      "outputs": [],
+      "title": "What this does",
+      "widgets_values": [
+        "MoGe reads depth, normals and a mesh from the photo. Everything else works on those.\n\n**Light and focus.** Normal Detail adds the fine relief of the photo to the normals, Relight lights it, Lens Blur focuses on the point you pick.\n\n**3D view.** Preview 3D shows the mesh over the photo. Connect its outputs to use what it renders.\n\n**Projection.** The relit photo is projected from the camera of the photo onto the mesh and saved as a 3D file. Add one Projection Pass per view."
+      ],
+      "widgets_values_named": {
+        "text": "MoGe reads depth, normals and a mesh from the photo. Everything else works on those.\n\n**Light and focus.** Normal Detail adds the fine relief of the photo to the normals, Relight lights it, Lens Blur focuses on the point you pick.\n\n**3D view.** Preview 3D shows the mesh over the photo. Connect its outputs to use what it renders.\n\n**Projection.** The relit photo is projected from the camera of the photo onto the mesh and saved as a 3D file. Add one Projection Pass per view."
+      },
+      "color": "#432",
+      "bgcolor": "#653"
+    },
+    {
+      "id": 3,
+      "type": "LoadImage",
+      "pos": [
+        0,
+        60
+      ],
+      "size": [
+        300,
+        340
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "LoadImage"
+      },
+      "inputs": [
+        {
+          "localized_name": "imagen",
+          "name": "image",
+          "type": "COMBO",
+          "widget": {
+            "name": "image"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "IMAGEN",
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            2,
+            6,
+            7,
+            16
+          ]
+        },
+        {
+          "localized_name": "MASK",
+          "name": "MASK",
+          "type": "MASK",
+          "links": null
+        }
+      ],
+      "widgets_values": [
+        "example.png",
+        "image"
+      ],
+      "widgets_values_named": {
+        "image": "example.png",
+        "upload": "image"
+      }
+    },
+    {
+      "id": 4,
+      "type": "LoadMoGeModel",
+      "pos": [
+        0,
+        460
+      ],
+      "size": [
+        300,
+        60
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "LoadMoGeModel",
+        "models": [
+          {
+            "name": "moge_2_vitl_normal_fp16.safetensors",
+            "url": "https://huggingface.co/Comfy-Org/MoGe/resolve/main/geometry_estimation/moge_2_vitl_normal_fp16.safetensors",
+            "directory": "geometry_estimation"
+          }
+        ]
+      },
+      "inputs": [
+        {
+          "localized_name": "model_name",
+          "name": "model_name",
+          "type": "COMBO",
+          "widget": {
+            "name": "model_name"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "MOGE_MODEL",
+          "name": "MOGE_MODEL",
+          "type": "MOGE_MODEL",
+          "links": [
+            1
+          ]
+        }
+      ],
+      "widgets_values": [
+        "moge_2_vitl_normal_fp16.safetensors"
+      ],
+      "widgets_values_named": {
+        "model_name": "moge_2_vitl_normal_fp16.safetensors"
+      }
+    },
+    {
+      "id": 5,
+      "type": "MoGeInference",
+      "pos": [
+        0,
+        580
+      ],
+      "size": [
+        300,
+        200
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "MoGeInference"
+      },
+      "inputs": [
+        {
+          "localized_name": "moge_model",
+          "name": "moge_model",
+          "type": "MOGE_MODEL",
+          "link": 1
+        },
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "IMAGE",
+          "link": 2
+        },
+        {
+          "localized_name": "resolution_level",
+          "name": "resolution_level",
+          "type": "INT",
+          "widget": {
+            "name": "resolution_level"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "fov_x_degrees",
+          "name": "fov_x_degrees",
+          "type": "FLOAT",
+          "widget": {
+            "name": "fov_x_degrees"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "batch_size",
+          "name": "batch_size",
+          "type": "INT",
+          "widget": {
+            "name": "batch_size"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "force_projection",
+          "name": "force_projection",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "force_projection"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "apply_mask",
+          "name": "apply_mask",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "apply_mask"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "refine_steps",
+          "name": "refine_steps",
+          "type": "INT",
+          "widget": {
+            "name": "refine_steps"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "moge_geometry",
+          "name": "moge_geometry",
+          "type": "MOGE_GEOMETRY",
+          "links": [
+            3,
+            4,
+            13,
+            14
+          ]
+        }
+      ],
+      "widgets_values": [
+        9,
+        0,
+        4,
+        true,
+        true,
+        3
+      ],
+      "widgets_values_named": {
+        "resolution_level": 9,
+        "fov_x_degrees": 0,
+        "batch_size": 4,
+        "force_projection": true,
+        "apply_mask": true,
+        "refine_steps": 3
+      }
+    },
+    {
+      "id": 6,
+      "type": "MoGeRender",
+      "pos": [
+        380,
+        60
+      ],
+      "size": [
+        260,
+        60
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "MoGeRender"
+      },
+      "inputs": [
+        {
+          "localized_name": "moge_geometry",
+          "name": "moge_geometry",
+          "type": "MOGE_GEOMETRY",
+          "link": 3
+        },
+        {
+          "localized_name": "output",
+          "name": "output",
+          "type": "COMBO",
+          "widget": {
+            "name": "output"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "IMAGEN",
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            5
+          ]
+        }
+      ],
+      "widgets_values": [
+        "normal_opengl"
+      ],
+      "widgets_values_named": {
+        "output": "normal_opengl"
+      }
+    },
+    {
+      "id": 7,
+      "type": "MoGeRender",
+      "pos": [
+        380,
+        180
+      ],
+      "size": [
+        260,
+        60
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "MoGeRender"
+      },
+      "inputs": [
+        {
+          "localized_name": "moge_geometry",
+          "name": "moge_geometry",
+          "type": "MOGE_GEOMETRY",
+          "link": 4
+        },
+        {
+          "localized_name": "output",
+          "name": "output",
+          "type": "COMBO",
+          "widget": {
+            "name": "output"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "IMAGEN",
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            9,
+            11
+          ]
+        }
+      ],
+      "widgets_values": [
+        "depth"
+      ],
+      "widgets_values_named": {
+        "output": "depth"
+      }
+    },
+    {
+      "id": 8,
+      "type": "NKDNormalDetail",
+      "pos": [
+        700,
+        60
+      ],
+      "size": [
+        300,
+        500
+      ],
+      "flags": {},
+      "order": 9,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "NKDNormalDetail"
+      },
+      "inputs": [
+        {
+          "localized_name": "normals",
+          "name": "normals",
+          "type": "IMAGE",
+          "link": 5
+        },
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "IMAGE",
+          "link": 6
+        },
+        {
+          "localized_name": "Resolution",
+          "name": "resolution",
+          "type": "COMBO",
+          "widget": {
+            "name": "resolution"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "Amount",
+          "name": "amount",
+          "type": "FLOAT",
+          "widget": {
+            "name": "amount"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "Blend",
+          "name": "blend",
+          "type": "COMBO",
+          "widget": {
+            "name": "blend"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "Fine Radius",
+          "name": "fine_radius",
+          "type": "INT",
+          "widget": {
+            "name": "fine_radius"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "Fine Strength",
+          "name": "fine_strength",
+          "type": "FLOAT",
+          "widget": {
+            "name": "fine_strength"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "Medium Radius",
+          "name": "medium_radius",
+          "type": "INT",
+          "widget": {
+            "name": "medium_radius"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "Medium Strength",
+          "name": "medium_strength",
+          "type": "FLOAT",
+          "widget": {
+            "name": "medium_strength"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "Noise Reduction",
+          "name": "noise_reduction",
+          "type": "INT",
+          "widget": {
+            "name": "noise_reduction"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "Flip Detail Y",
+          "name": "flip_detail_y",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "flip_detail_y"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "mask",
+          "name": "mask",
+          "shape": 7,
+          "type": "MASK",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "normals",
+          "name": "normals",
+          "type": "IMAGE",
+          "links": [
+            8
+          ]
+        },
+        {
+          "localized_name": "detail",
+          "name": "detail",
+          "type": "IMAGE",
+          "links": null
+        }
+      ],
+      "widgets_values": [
+        "image",
+        1,
+        "Reoriented",
+        2,
+        4,
+        8,
+        2,
+        0,
+        false
+      ],
+      "widgets_values_named": {
+        "resolution": "image",
+        "amount": 1,
+        "blend": "Reoriented",
+        "fine_radius": 2,
+        "fine_strength": 4,
+        "medium_radius": 8,
+        "medium_strength": 2,
+        "noise_reduction": 0,
+        "flip_detail_y": false
+      }
+    },
+    {
+      "id": 9,
+      "type": "RelightingNode",
+      "pos": [
+        1060,
+        60
+      ],
+      "size": [
+        420,
+        600
+      ],
+      "flags": {},
+      "order": 12,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "RelightingNode"
+      },
+      "inputs": [
+        {
+          "localized_name": "rgb",
+          "name": "rgb",
+          "type": "IMAGE",
+          "link": 7
+        },
+        {
+          "localized_name": "normals",
+          "name": "normals",
+          "type": "IMAGE",
+          "link": 8
+        },
+        {
+          "localized_name": "depth",
+          "name": "depth",
+          "type": "IMAGE",
+          "link": 9
+        },
+        {
+          "localized_name": "albedo",
+          "name": "albedo",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "localized_name": "roughness",
+          "name": "roughness",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "localized_name": "lights_config",
+          "name": "lights_config",
+          "shape": 7,
+          "type": "STRING",
+          "widget": {
+            "name": "lights_config"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "silhouette",
+          "name": "silhouette",
+          "shape": 7,
+          "type": "MASK",
+          "link": null
+        },
+        {
+          "localized_name": "gobo",
+          "name": "gobo",
+          "shape": 7,
+          "type": "MASK",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "relit_image",
+          "name": "relit_image",
+          "type": "IMAGE",
+          "links": [
+            10,
+            18
+          ]
+        }
+      ],
+      "widgets_values": [
+        "{\"lights\":[{\"mcomb\":0,\"maskAmount\":1,\"maskProject\":0,\"castShadow\":true,\"rimMask\":0,\"rimAmount\":1,\"rimWidth\":0.03,\"rimSoftness\":0.6,\"rimSpread\":0.25,\"rimSurface\":0,\"type\":\"point\",\"x\":0.25,\"y\":0.2,\"intensity\":1.5,\"color\":\"#ffd9a0\",\"mset\":[0,0,0,0]}],\"ambientIntensity\":0.45,\"ambientColor\":\"#ffffff\",\"delitMix\":0,\"roughnessStrength\":1,\"shadowsEnabled\":false,\"shadowStrength\":0.6,\"shadowSoftness\":0.3,\"shadowRange\":0.15,\"exposure\":0,\"temperature\":0,\"tint\":0,\"saturation\":1,\"hazeAmount\":0,\"hazeColor\":\"#c8d0dc\",\"hazeStart\":0,\"hazeEnd\":1,\"hazeLit\":0}",
+        "{\"lights\":[{\"mcomb\":0,\"maskAmount\":1,\"maskProject\":0,\"castShadow\":true,\"rimMask\":0,\"rimAmount\":1,\"rimWidth\":0.03,\"rimSoftness\":0.6,\"rimSpread\":0.25,\"rimSurface\":0,\"type\":\"point\",\"x\":0.25,\"y\":0.2,\"intensity\":1.5,\"color\":\"#ffd9a0\",\"mset\":[0,0,0,0]}],\"ambientIntensity\":0.45,\"ambientColor\":\"#ffffff\",\"delitMix\":0,\"roughnessStrength\":1,\"shadowsEnabled\":false,\"shadowStrength\":0.6,\"shadowSoftness\":0.3,\"shadowRange\":0.15,\"exposure\":0,\"temperature\":0,\"tint\":0,\"saturation\":1,\"hazeAmount\":0,\"hazeColor\":\"#c8d0dc\",\"hazeStart\":0,\"hazeEnd\":1,\"hazeLit\":0}"
+      ],
+      "widgets_values_named": {
+        "lights_config": "{\"lights\":[{\"mcomb\":0,\"maskAmount\":1,\"maskProject\":0,\"castShadow\":true,\"rimMask\":0,\"rimAmount\":1,\"rimWidth\":0.03,\"rimSoftness\":0.6,\"rimSpread\":0.25,\"rimSurface\":0,\"type\":\"point\",\"x\":0.25,\"y\":0.2,\"intensity\":1.5,\"color\":\"#ffd9a0\",\"mset\":[0,0,0,0]}],\"ambientIntensity\":0.45,\"ambientColor\":\"#ffffff\",\"delitMix\":0,\"roughnessStrength\":1,\"shadowsEnabled\":false,\"shadowStrength\":0.6,\"shadowSoftness\":0.3,\"shadowRange\":0.15,\"exposure\":0,\"temperature\":0,\"tint\":0,\"saturation\":1,\"hazeAmount\":0,\"hazeColor\":\"#c8d0dc\",\"hazeStart\":0,\"hazeEnd\":1,\"hazeLit\":0}",
+        "relighting_editor": "{\"lights\":[{\"mcomb\":0,\"maskAmount\":1,\"maskProject\":0,\"castShadow\":true,\"rimMask\":0,\"rimAmount\":1,\"rimWidth\":0.03,\"rimSoftness\":0.6,\"rimSpread\":0.25,\"rimSurface\":0,\"type\":\"point\",\"x\":0.25,\"y\":0.2,\"intensity\":1.5,\"color\":\"#ffd9a0\",\"mset\":[0,0,0,0]}],\"ambientIntensity\":0.45,\"ambientColor\":\"#ffffff\",\"delitMix\":0,\"roughnessStrength\":1,\"shadowsEnabled\":false,\"shadowStrength\":0.6,\"shadowSoftness\":0.3,\"shadowRange\":0.15,\"exposure\":0,\"temperature\":0,\"tint\":0,\"saturation\":1,\"hazeAmount\":0,\"hazeColor\":\"#c8d0dc\",\"hazeStart\":0,\"hazeEnd\":1,\"hazeLit\":0}"
+      }
+    },
+    {
+      "id": 10,
+      "type": "NKDLensBlurNode",
+      "pos": [
+        1540,
+        60
+      ],
+      "size": [
+        420,
+        600
+      ],
+      "flags": {},
+      "order": 13,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "NKDLensBlurNode"
+      },
+      "inputs": [
+        {
+          "localized_name": "rgb",
+          "name": "rgb",
+          "type": "IMAGE",
+          "link": 10
+        },
+        {
+          "localized_name": "depth",
+          "name": "depth",
+          "type": "IMAGE",
+          "link": 11
+        },
+        {
+          "localized_name": "blur_config",
+          "name": "blur_config",
+          "shape": 7,
+          "type": "STRING",
+          "widget": {
+            "name": "blur_config"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "blurred_image",
+          "name": "blurred_image",
+          "type": "IMAGE",
+          "links": [
+            12
+          ]
+        }
+      ],
+      "widgets_values": [
+        "{\"focalDepth\":0.5,\"focalOffset\":0,\"fieldOfDepth\":0.1,\"blurStrength\":1,\"focusX\":0.5,\"focusY\":0.5}",
+        "{\"focalDepth\":0.5,\"focalOffset\":0,\"fieldOfDepth\":0.1,\"blurStrength\":1,\"focusX\":0.5,\"focusY\":0.5}"
+      ],
+      "widgets_values_named": {
+        "blur_config": "{\"focalDepth\":0.5,\"focalOffset\":0,\"fieldOfDepth\":0.1,\"blurStrength\":1,\"focusX\":0.5,\"focusY\":0.5}",
+        "lens_blur_editor": "{\"focalDepth\":0.5,\"focalOffset\":0,\"fieldOfDepth\":0.1,\"blurStrength\":1,\"focusX\":0.5,\"focusY\":0.5}"
+      }
+    },
+    {
+      "id": 11,
+      "type": "PreviewImage",
+      "pos": [
+        2020,
+        60
+      ],
+      "size": [
+        360,
+        400
+      ],
+      "flags": {},
+      "order": 15,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "PreviewImage"
+      },
+      "inputs": [
+        {
+          "localized_name": "imágenes",
+          "name": "images",
+          "type": "IMAGE",
+          "link": 12
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "images",
+          "name": "images",
+          "type": "IMAGE",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "type": "MoGePointMapToMesh",
+      "pos": [
+        380,
+        880
+      ],
+      "size": [
+        300,
+        130
+      ],
+      "flags": {},
+      "order": 7,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "MoGePointMapToMesh"
+      },
+      "inputs": [
+        {
+          "localized_name": "moge_geometry",
+          "name": "moge_geometry",
+          "type": "MOGE_GEOMETRY",
+          "link": 13
+        },
+        {
+          "localized_name": "batch_index",
+          "name": "batch_index",
+          "type": "INT",
+          "widget": {
+            "name": "batch_index"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "decimation",
+          "name": "decimation",
+          "type": "INT",
+          "widget": {
+            "name": "decimation"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "discontinuity_threshold",
+          "name": "discontinuity_threshold",
+          "type": "FLOAT",
+          "widget": {
+            "name": "discontinuity_threshold"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "texture",
+          "name": "texture",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "texture"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "MALLA",
+          "name": "MESH",
+          "type": "MESH",
+          "links": [
+            15,
+            20
+          ]
+        }
+      ],
+      "widgets_values": [
+        0,
+        2,
+        0.04,
+        true
+      ],
+      "widgets_values_named": {
+        "batch_index": 0,
+        "decimation": 2,
+        "discontinuity_threshold": 0.04,
+        "texture": true
+      }
+    },
+    {
+      "id": 13,
+      "type": "MoGeGeometryToFOV",
+      "pos": [
+        380,
+        1080
+      ],
+      "size": [
+        300,
+        102
+      ],
+      "flags": {},
+      "order": 8,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "MoGeGeometryToFOV"
+      },
+      "inputs": [
+        {
+          "localized_name": "moge_geometry",
+          "name": "moge_geometry",
+          "type": "MOGE_GEOMETRY",
+          "link": 14
+        },
+        {
+          "localized_name": "eje",
+          "name": "axis",
+          "type": "COMBO",
+          "widget": {
+            "name": "axis"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "unidad",
+          "name": "unit",
+          "type": "COMBO",
+          "widget": {
+            "name": "unit"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "fov",
+          "name": "fov",
+          "type": "FLOAT",
+          "links": [
+            17
+          ]
+        },
+        {
+          "localized_name": "focal_pixels",
+          "name": "focal_pixels",
+          "type": "FLOAT",
+          "links": null
+        }
+      ],
+      "widgets_values": [
+        "vertical",
+        "degrees"
+      ],
+      "widgets_values_named": {
+        "axis": "vertical",
+        "unit": "degrees"
+      }
+    },
+    {
+      "id": 14,
+      "type": "NKDPreview3D",
+      "pos": [
+        740,
+        880
+      ],
+      "size": [
+        420,
+        734
+      ],
+      "flags": {},
+      "order": 10,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "NKDPreview3D"
+      },
+      "inputs": [
+        {
+          "localized_name": "model_file",
+          "name": "model_file",
+          "type": "STRING,MESH,TRIMESH,FILE_3D_GLB,FILE_3D_GLTF,FILE_3D,FILE_3D_SPLAT_ANY,FILE_3D_PLY,FILE_3D_SPLAT,FILE_3D_SPZ,FILE_3D_KSPLAT",
+          "widget": {
+            "name": "model_file"
+          },
+          "link": 15
+        },
+        {
+          "localized_name": "width",
+          "name": "width",
+          "type": "INT",
+          "widget": {
+            "name": "width"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "height",
+          "name": "height",
+          "type": "INT",
+          "widget": {
+            "name": "height"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "camera_info",
+          "name": "camera_info",
+          "shape": 7,
+          "type": "LOAD3D_CAMERA",
+          "link": 25
+        },
+        {
+          "localized_name": "bg_image",
+          "name": "bg_image",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": 16
+        },
+        {
+          "localized_name": "model_3d_info",
+          "name": "model_3d_info",
+          "shape": 7,
+          "type": "LOAD3D_MODEL_INFO",
+          "link": null
+        },
+        {
+          "localized_name": "mask3d",
+          "name": "mask3d",
+          "shape": 7,
+          "type": "NKD_MASK3D",
+          "link": null
+        },
+        {
+          "localized_name": "scene_depth",
+          "name": "scene_depth",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "IMAGE",
+          "links": null
+        },
+        {
+          "localized_name": "object",
+          "name": "object",
+          "type": "IMAGE",
+          "links": null
+        },
+        {
+          "localized_name": "mask",
+          "name": "mask",
+          "type": "MASK",
+          "links": null
+        },
+        {
+          "localized_name": "depth",
+          "name": "depth",
+          "type": "IMAGE",
+          "links": null
+        },
+        {
+          "localized_name": "camera_info",
+          "name": "camera_info",
+          "type": "LOAD3D_CAMERA",
+          "links": null
+        },
+        {
+          "localized_name": "paint_mask",
+          "name": "paint_mask",
+          "type": "MASK",
+          "links": null
+        },
+        {
+          "localized_name": "mask3d",
+          "name": "mask3d",
+          "type": "NKD_MASK3D",
+          "links": null
+        },
+        {
+          "localized_name": "model",
+          "name": "model",
+          "type": "FILE_3D",
+          "links": null
+        },
+        {
+          "localized_name": "model_3d_info",
+          "name": "model_3d_info",
+          "type": "LOAD3D_MODEL_INFO",
+          "links": null
+        },
+        {
+          "localized_name": "lineart",
+          "name": "lineart",
+          "type": "IMAGE",
+          "links": null
+        },
+        {
+          "localized_name": "depth_slice",
+          "name": "depth_slice",
+          "type": "MASK",
+          "links": null
+        }
+      ],
+      "widgets_values": [
+        "",
+        false,
+        1,
+        30,
+        "inverse (disparity)",
+        768,
+        768,
+        "",
+        "{\"showGrid\":true,\"floorClip\":false,\"pins\":[],\"pinLens\":true,\"ghost\":{\"on\":true,\"opacity\":0.35,\"detail\":0.5,\"back\":true},\"camLocked\":false,\"camera\":{\"position\":{\"x\":1.9999999999999996,\"y\":1.5000000000000002,\"z\":3},\"target\":{\"x\":0,\"y\":0,\"z\":0},\"quaternion\":{\"x\":-0.1874446206506754,\"y\":0.28417226182447236,\"z\":0.05675366455694005,\"w\":0.938557223273065},\"fov\":35,\"zoom\":1,\"cameraType\":\"perspective\",\"aspect\":1,\"near\":0.01,\"far\":10000},\"roll\":0,\"camSlots\":[null,null,null,null],\"bgColor\":\"#111318\",\"showBg\":true,\"env\":1,\"lightAz\":45,\"lightEl\":35,\"lightInt\":2,\"shadows\":true,\"shadowSoft\":3,\"shadowStr\":0.5,\"contact\":false,\"contactStr\":0.8,\"contactBlur\":1.5,\"contactSlab\":0.05,\"occlude\":false,\"occFrom\":0.5,\"occTo\":1,\"sliceNear\":1,\"sliceFar\":0,\"depthView\":false,\"showRange\":true,\"depthManual\":false,\"autoZ\":false,\"nearOff\":0,\"farOff\":0,\"dNear\":1,\"dFar\":30,\"depthInvert\":false,\"depthInverseSpace\":true,\"unbake\":false,\"smooth\":0,\"autoSmooth\":true,\"lights\":[],\"object\":{\"pos\":{\"x\":0,\"y\":0,\"z\":0},\"rot\":{\"x\":0,\"y\":0,\"z\":0},\"scale\":1,\"pivot\":\"bottom\",\"pivotC\":{\"x\":0,\"y\":0,\"z\":0},\"originQ\":[0,0,0,1],\"gizmoSpace\":\"world\",\"mirrorGuide\":\"none\",\"crop\":{\"on\":false,\"fitted\":false,\"pos\":[0,0,0],\"quat\":[0,0,0,1],\"half\":[1,1,1]}}}"
+      ],
+      "widgets_values_named": {
+        "model_file": "",
+        "scene_depth_invert": false,
+        "scene_depth_near": 1,
+        "scene_depth_far": 30,
+        "scene_depth_space": "inverse (disparity)",
+        "width": 768,
+        "height": 768,
+        "viewport": "",
+        "nkd_p3d_view": "{\"showGrid\":true,\"floorClip\":false,\"pins\":[],\"pinLens\":true,\"ghost\":{\"on\":true,\"opacity\":0.35,\"detail\":0.5,\"back\":true},\"camLocked\":false,\"camera\":{\"position\":{\"x\":1.9999999999999996,\"y\":1.5000000000000002,\"z\":3},\"target\":{\"x\":0,\"y\":0,\"z\":0},\"quaternion\":{\"x\":-0.1874446206506754,\"y\":0.28417226182447236,\"z\":0.05675366455694005,\"w\":0.938557223273065},\"fov\":35,\"zoom\":1,\"cameraType\":\"perspective\",\"aspect\":1,\"near\":0.01,\"far\":10000},\"roll\":0,\"camSlots\":[null,null,null,null],\"bgColor\":\"#111318\",\"showBg\":true,\"env\":1,\"lightAz\":45,\"lightEl\":35,\"lightInt\":2,\"shadows\":true,\"shadowSoft\":3,\"shadowStr\":0.5,\"contact\":false,\"contactStr\":0.8,\"contactBlur\":1.5,\"contactSlab\":0.05,\"occlude\":false,\"occFrom\":0.5,\"occTo\":1,\"sliceNear\":1,\"sliceFar\":0,\"depthView\":false,\"showRange\":true,\"depthManual\":false,\"autoZ\":false,\"nearOff\":0,\"farOff\":0,\"dNear\":1,\"dFar\":30,\"depthInvert\":false,\"depthInverseSpace\":true,\"unbake\":false,\"smooth\":0,\"autoSmooth\":true,\"lights\":[],\"object\":{\"pos\":{\"x\":0,\"y\":0,\"z\":0},\"rot\":{\"x\":0,\"y\":0,\"z\":0},\"scale\":1,\"pivot\":\"bottom\",\"pivotC\":{\"x\":0,\"y\":0,\"z\":0},\"originQ\":[0,0,0,1],\"gizmoSpace\":\"world\",\"mirrorGuide\":\"none\",\"crop\":{\"on\":false,\"fitted\":false,\"pos\":[0,0,0],\"quat\":[0,0,0,1],\"half\":[1,1,1]}}}"
+      }
+    },
+    {
+      "id": 15,
+      "type": "CreateCameraInfo",
+      "pos": [
+        1280,
+        1060
+      ],
+      "size": [
+        300,
+        400
+      ],
+      "flags": {},
+      "order": 11,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "CreateCameraInfo"
+      },
+      "inputs": [
+        {
+          "localized_name": "modo",
+          "name": "mode",
+          "type": "COMFY_DYNAMICCOMBO_V3",
+          "widget": {
+            "name": "mode"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "position_x",
+          "name": "mode.position_x",
+          "type": "FLOAT",
+          "widget": {
+            "name": "mode.position_x"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "position_y",
+          "name": "mode.position_y",
+          "type": "FLOAT",
+          "widget": {
+            "name": "mode.position_y"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "position_z",
+          "name": "mode.position_z",
+          "type": "FLOAT",
+          "widget": {
+            "name": "mode.position_z"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "objetivo_x",
+          "name": "target_x",
+          "type": "FLOAT",
+          "widget": {
+            "name": "target_x"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "objetivo_y",
+          "name": "target_y",
+          "type": "FLOAT",
+          "widget": {
+            "name": "target_y"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "objetivo_z",
+          "name": "target_z",
+          "type": "FLOAT",
+          "widget": {
+            "name": "target_z"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "rotación",
+          "name": "roll",
+          "type": "FLOAT",
+          "widget": {
+            "name": "roll"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "fov",
+          "name": "fov",
+          "type": "FLOAT",
+          "widget": {
+            "name": "fov"
+          },
+          "link": 17
+        },
+        {
+          "localized_name": "zoom",
+          "name": "zoom",
+          "type": "FLOAT",
+          "widget": {
+            "name": "zoom"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "tipo_de_cámara",
+          "name": "camera_type",
+          "type": "COMBO",
+          "widget": {
+            "name": "camera_type"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "estado_de_camera_info",
+          "name": "camera_info_state",
+          "shape": 7,
+          "type": "CAMERA_INFO_STATE",
+          "widget": {
+            "name": "camera_info_state"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "mesh",
+          "name": "mesh",
+          "shape": 7,
+          "type": "MESH",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "camera_info",
+          "name": "camera_info",
+          "type": "LOAD3D_CAMERA",
+          "links": [
+            19,
+            25
+          ]
+        }
+      ],
+      "widgets_values": [
+        "look_at",
+        0,
+        0,
+        0,
+        0,
+        0,
+        -1,
+        0,
+        35,
+        1,
+        "perspective"
+      ],
+      "widgets_values_named": {
+        "mode": "look_at",
+        "mode.position_x": 0,
+        "mode.position_y": 0,
+        "mode.position_z": 0,
+        "target_x": 0,
+        "target_y": 0,
+        "target_z": -1,
+        "roll": 0,
+        "fov": 35,
+        "zoom": 1,
+        "camera_type": "perspective"
+      }
+    },
+    {
+      "id": 16,
+      "type": "NKDProjectionPass",
+      "pos": [
+        1640,
+        880
+      ],
+      "size": [
+        300,
+        260
+      ],
+      "flags": {},
+      "order": 14,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "NKDProjectionPass"
+      },
+      "inputs": [
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "IMAGE",
+          "link": 18
+        },
+        {
+          "localized_name": "camera_info",
+          "name": "camera_info",
+          "type": "LOAD3D_CAMERA",
+          "link": 19
+        },
+        {
+          "localized_name": "weight",
+          "name": "weight",
+          "type": "FLOAT",
+          "widget": {
+            "name": "weight"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "feather",
+          "name": "feather",
+          "type": "INT",
+          "widget": {
+            "name": "feather"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "silhouette",
+          "name": "silhouette",
+          "shape": 7,
+          "type": "MASK",
+          "link": null
+        },
+        {
+          "localized_name": "silhouette_erode",
+          "name": "silhouette_erode",
+          "shape": 7,
+          "type": "INT",
+          "widget": {
+            "name": "silhouette_erode"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "mask",
+          "name": "mask",
+          "shape": 7,
+          "type": "MASK",
+          "link": null
+        },
+        {
+          "localized_name": "mask3d",
+          "name": "mask3d",
+          "shape": 7,
+          "type": "NKD_MASK3D",
+          "link": null
+        },
+        {
+          "localized_name": "mirror",
+          "name": "mirror",
+          "shape": 7,
+          "type": "COMBO",
+          "widget": {
+            "name": "mirror"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "projection",
+          "name": "projection",
+          "type": "NKD_PROJ",
+          "links": [
+            21
+          ]
+        }
+      ],
+      "widgets_values": [
+        1,
+        8,
+        4,
+        "none"
+      ],
+      "widgets_values_named": {
+        "weight": 1,
+        "feather": 8,
+        "silhouette_erode": 4,
+        "mirror": "none"
+      }
+    },
+    {
+      "id": 17,
+      "type": "NKDBakeProjection",
+      "pos": [
+        2000,
+        880
+      ],
+      "size": [
+        300,
+        260
+      ],
+      "flags": {},
+      "order": 16,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "NKDBakeProjection"
+      },
+      "inputs": [
+        {
+          "localized_name": "mesh",
+          "name": "mesh",
+          "type": "TRIMESH,MESH,FILE_3D_GLB,FILE_3D_GLTF,FILE_3D",
+          "link": 20
+        },
+        {
+          "localized_name": "texture_size",
+          "name": "texture_size",
+          "type": "INT",
+          "widget": {
+            "name": "texture_size"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "angle_threshold",
+          "name": "angle_threshold",
+          "type": "FLOAT",
+          "widget": {
+            "name": "angle_threshold"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "falloff",
+          "name": "falloff",
+          "type": "FLOAT",
+          "widget": {
+            "name": "falloff"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "occlusion",
+          "name": "occlusion",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "occlusion"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "occlusion_bias",
+          "name": "occlusion_bias",
+          "type": "FLOAT",
+          "widget": {
+            "name": "occlusion_bias"
+          },
+          "link": null
+        },
+        {
+          "name": "passes",
+          "type": "COMFY_AUTOGROW_V3",
+          "link": null
+        },
+        {
+          "localized_name": "pass_1",
+          "name": "passes.pass_1",
+          "shape": 7,
+          "type": "NKD_PROJ",
+          "link": 21
+        },
+        {
+          "localized_name": "pass_2",
+          "name": "passes.pass_2",
+          "shape": 7,
+          "type": "NKD_PROJ",
+          "link": null
+        },
+        {
+          "localized_name": "model_3d_info",
+          "name": "model_3d_info",
+          "shape": 7,
+          "type": "LOAD3D_MODEL_INFO",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "mesh",
+          "name": "mesh",
+          "type": "MESH",
+          "links": [
+            22
+          ]
+        },
+        {
+          "localized_name": "texture",
+          "name": "texture",
+          "type": "IMAGE",
+          "links": [
+            23
+          ]
+        },
+        {
+          "localized_name": "report",
+          "name": "report",
+          "type": "STRING",
+          "links": [
+            24
+          ]
+        }
+      ],
+      "widgets_values": [
+        1024,
+        75,
+        6,
+        true,
+        0.02
+      ],
+      "widgets_values_named": {
+        "texture_size": 1024,
+        "angle_threshold": 75,
+        "falloff": 6,
+        "occlusion": true,
+        "occlusion_bias": 0.02
+      }
+    },
+    {
+      "id": 18,
+      "type": "SaveGLB",
+      "pos": [
+        2360,
+        880
+      ],
+      "size": [
+        300,
+        300
+      ],
+      "flags": {},
+      "order": 17,
+      "mode": 0,
+      "properties": {},
+      "inputs": [
+        {
+          "localized_name": "malla",
+          "name": "mesh",
+          "type": "MESH,FILE_3D_GLB,FILE_3D_GLTF,FILE_3D_OBJ,FILE_3D_FBX,FILE_3D_STL,FILE_3D_USDZ,FILE_3D_PLY,FILE_3D_SPLAT,FILE_3D_SPZ,FILE_3D_KSPLAT,FILE_3D_SPLAT_ANY,FILE_3D_POINT_CLOUD_ANY,FILE_3D",
+          "link": 22
+        },
+        {
+          "localized_name": "prefijo_de_archivo",
+          "name": "filename_prefix",
+          "type": "STRING",
+          "widget": {
+            "name": "filename_prefix"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "imagen",
+          "name": "image",
+          "type": "PREVIEW_3D",
+          "widget": {
+            "name": "image"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [],
+      "widgets_values": [
+        "3d/NKD_bake",
+        ""
+      ],
+      "widgets_values_named": {
+        "filename_prefix": "3d/NKD_bake",
+        "image": ""
+      }
+    },
+    {
+      "id": 19,
+      "type": "PreviewImage",
+      "pos": [
+        2360,
+        1240
+      ],
+      "size": [
+        300,
+        300
+      ],
+      "flags": {},
+      "order": 18,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "PreviewImage"
+      },
+      "inputs": [
+        {
+          "localized_name": "imágenes",
+          "name": "images",
+          "type": "IMAGE",
+          "link": 23
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "images",
+          "name": "images",
+          "type": "IMAGE",
+          "links": null
+        }
+      ]
+    },
+    {
+      "id": 20,
+      "type": "PreviewAny",
+      "pos": [
+        2000,
+        1240
+      ],
+      "size": [
+        300,
+        160
+      ],
+      "flags": {},
+      "order": 19,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "PreviewAny"
+      },
+      "inputs": [
+        {
+          "localized_name": "fuente",
+          "name": "source",
+          "type": "*",
+          "link": 24
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "CADENA",
+          "name": "STRING",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "widgets_values": [],
+      "widgets_values_named": {}
+    }
+  ],
+  "links": [
+    [
+      1,
+      4,
+      0,
+      5,
+      0,
+      "MOGE_MODEL"
+    ],
+    [
+      2,
+      3,
+      0,
+      5,
+      1,
+      "IMAGE"
+    ],
+    [
+      3,
+      5,
+      0,
+      6,
+      0,
+      "MOGE_GEOMETRY"
+    ],
+    [
+      4,
+      5,
+      0,
+      7,
+      0,
+      "MOGE_GEOMETRY"
+    ],
+    [
+      5,
+      6,
+      0,
+      8,
+      0,
+      "IMAGE"
+    ],
+    [
+      6,
+      3,
+      0,
+      8,
+      1,
+      "IMAGE"
+    ],
+    [
+      7,
+      3,
+      0,
+      9,
+      0,
+      "IMAGE"
+    ],
+    [
+      8,
+      8,
+      0,
+      9,
+      1,
+      "IMAGE"
+    ],
+    [
+      9,
+      7,
+      0,
+      9,
+      2,
+      "IMAGE"
+    ],
+    [
+      10,
+      9,
+      0,
+      10,
+      0,
+      "IMAGE"
+    ],
+    [
+      11,
+      7,
+      0,
+      10,
+      1,
+      "IMAGE"
+    ],
+    [
+      12,
+      10,
+      0,
+      11,
+      0,
+      "IMAGE"
+    ],
+    [
+      13,
+      5,
+      0,
+      12,
+      0,
+      "MOGE_GEOMETRY"
+    ],
+    [
+      14,
+      5,
+      0,
+      13,
+      0,
+      "MOGE_GEOMETRY"
+    ],
+    [
+      15,
+      12,
+      0,
+      14,
+      0,
+      "MESH"
+    ],
+    [
+      16,
+      3,
+      0,
+      14,
+      4,
+      "IMAGE"
+    ],
+    [
+      18,
+      9,
+      0,
+      16,
+      0,
+      "IMAGE"
+    ],
+    [
+      19,
+      15,
+      0,
+      16,
+      1,
+      "LOAD3D_CAMERA"
+    ],
+    [
+      22,
+      17,
+      0,
+      18,
+      0,
+      "MESH"
+    ],
+    [
+      23,
+      17,
+      1,
+      19,
+      0,
+      "IMAGE"
+    ],
+    [
+      24,
+      17,
+      2,
+      20,
+      0,
+      "STRING"
+    ],
+    [
+      17,
+      13,
+      0,
+      15,
+      8,
+      "FLOAT"
+    ],
+    [
+      20,
+      12,
+      0,
+      17,
+      0,
+      "MESH"
+    ],
+    [
+      21,
+      16,
+      0,
+      17,
+      7,
+      "NKD_PROJ"
+    ],
+    [
+      25,
+      15,
+      0,
+      14,
+      3,
+      "LOAD3D_CAMERA"
+    ]
+  ],
+  "groups": [
+    {
+      "id": 1,
+      "title": "Photo and geometry",
+      "bounding": [
+        -20,
+        -20,
+        340,
+        840
+      ],
+      "color": "#3f5159",
+      "flags": {}
+    },
+    {
+      "id": 2,
+      "title": "Light and focus",
+      "bounding": [
+        360,
+        -20,
+        2040,
+        760
+      ],
+      "color": "#3f5159",
+      "flags": {}
+    },
+    {
+      "id": 3,
+      "title": "3D view",
+      "bounding": [
+        360,
+        800,
+        840,
+        760
+      ],
+      "color": "#3f5159",
+      "flags": {}
+    },
+    {
+      "id": 4,
+      "title": "Projection",
+      "bounding": [
+        1260,
+        800,
+        1420,
+        760
+      ],
+      "color": "#3f5159",
+      "flags": {}
+    }
+  ],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 1,
+      "offset": [
+        0,
+        0
+      ]
+    }
+  },
+  "version": 0.4
+}
