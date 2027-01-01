@@ -313,7 +313,9 @@ export function openNkdModal(opts: NkdModalOptions): NkdModal {
   }
 
   function onKey(e: KeyboardEvent) {
-    if (e.key !== "Escape") return;
+    if (e.key !== "Escape" || e.defaultPrevented || e.isComposing || e.repeat) return;
+    const overlays = document.querySelectorAll(".nkd-modal-overlay");
+    if (overlays[overlays.length - 1] !== overlay) return;
     e.stopPropagation();              // or ComfyUI also acts on it
     e.preventDefault();
     if (api.beforeEsc?.()) return;
@@ -504,7 +506,9 @@ export function nkdHelp(modal: NkdModal, stage: HTMLElement, sections: NkdShortc
   modal.beforeEsc = () => { if (!open) return false; set(false); return true; };
   const onKey = (e: KeyboardEvent) => {
     if (!modal.overlay.isConnected) { window.removeEventListener("keydown", onKey, true); return; }
-    if (e.key !== "?" || e.repeat) return;
+    if (e.key !== "?" || e.repeat || e.isComposing || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+    const overlays = document.querySelectorAll(".nkd-modal-overlay");
+    if (overlays[overlays.length - 1] !== modal.overlay) return;
     const a = document.activeElement as HTMLElement | null;
     if (a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) && (a as HTMLInputElement).type !== "range") return;
     e.preventDefault();

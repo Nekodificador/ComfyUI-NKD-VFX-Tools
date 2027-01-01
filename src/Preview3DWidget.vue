@@ -13,6 +13,8 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import { acceptsKey } from './editor_keys'
+import { paintKey, nextBrushSize, holdPaintFocus } from './paint_controls'
 import { attachFineRange, isFine, FINE_GAIN } from './fine_drag'
 import { groundHit, viewZSpan } from './depth_range'
 import { smoothNormalsByPosition } from './smooth_normals'
@@ -166,15 +168,18 @@ const SHORTCUTS: [string, [string, string[], string?][]][] = [
   ['Object', [
     ['World / local axes', ['Q']],
     ['Move', ['W']],
-    ['Rotate', ['E']],
+    ['Rotate', ['E'], 'outside paint mode'],
     ['Scale', ['R']],
     ['Hide the gizmo', [], 'press its key again'],
     ['Move or turn the origin only', ['Alt'], 'drag the gizmo'],
     ['Fine gizmo drag', ['Shift'], 'drag the gizmo'],
   ]],
   ['Tools', [
-    ['Paint the 3D mask', [], 'drag'],
-    ['Erase the mask', ['Alt'], 'drag'],
+    ['Paint mode', ['P']],
+    ['Brush / eraser', [], 'B / E'],
+    ['Temporary eraser', ['Alt'], 'left-drag'],
+    ['Brush diameter', [], '[ ] or Alt + right-drag'],
+    ['Undo / redo paint', [], 'Ctrl+Z / Ctrl+Shift+Z'],
     ['Place a pin', [], 'click the model'],
     ['Delete a pin', [], 'right-click it'],
     ['Fine pin drag', ['Shift'], 'drag a pin'],
@@ -407,7 +412,12 @@ const ghostBack = ref(true) // hidden contours, dashed (meshes only)
 // as `mask3d` for the bake, which then paints only inside it whatever view the paint
 // came from. It lives in memory, not in the workflow: 700k floats do not belong in JSON.
 const maskPaint = ref(false)
-const brushRadius = ref(40)          // viewport pixels
+const brushSize = ref(80) // diameter in viewport pixels
+const brushRadius = computed(() => brushSize.value / 2)
+const erasing = ref(false)
+let sizing: { x: number; size: number } | null = null
+const undoMask: Uint8Array[] = []
+const redoMask: Uint8Array[] = []
 const maskHasPaint = ref(false)
 let maskOverlay: THREE.Group | null = null
 let maskPairs: { src: THREE.Mesh; tint: THREE.Mesh }[] = []
@@ -416,7 +426,7 @@ type ProjMesh = { attr: THREE.BufferAttribute; sx: Float32Array; sy: Float32Arra
 // Rebuilt only when the camera or the model moved (their matrices are the key), because
 // at 700k vertices it costs tens of milliseconds and a pointermove cannot pay that.
 let proj: { key: string; meshes: ProjMesh[]; tanHalf: number; width: number; height: number } | null = null
-let stroke: { erase: boolean } | null = null
+let stroke: { erase: boolean; before: Uint8Array; changed: boolean } | null = null
 // The brush, shown where it would paint: a dotted ring the size of the sphere, on the
 // surface under the cursor, facing the camera. Without it you are guessing the radius.
 let brushRing: THREE.LineLoop | null = null
@@ -2166,6 +2176,7 @@ async function setModel(ref: { filename: string; type: string; subfolder: string
     loadedModelKey = key
     buildMirrorGuide()
     updateCrop()
+    if (maskPaint.value && modelIsSplat) toggleMaskPaint()
     if (maskPaint.value) ensureMaskAttributes()
     applyPendingMask3d()
     applyLighting() // the key light only casts for meshes
@@ -2543,6 +2554,7 @@ function setGizmoSpace(s: 'world' | 'local') {
 function toggleGizmoSpace() { setGizmoSpace(gizmoSpace.value === 'world' ? 'local' : 'world') }
 
 function setGizmoMode(m: 'off' | 'translate' | 'rotate' | 'scale') {
+  if (m !== 'off' && maskPaint.value) toggleMaskPaint()
   if (m !== 'off' && pinMode.value) togglePins() // the left button can only belong to one of them
   gizmoMode.value = m
   gizmoLightId.value = null // switching to the object (or off) releases any light/target
@@ -2733,10 +2745,45 @@ function syncMaskOverlay() {
 }
 function disposeMaskOverlay() {
   if (maskOverlay) { maskOverlay.removeFromParent(); maskOverlay = null }
+  resetPaintHistory()
   maskPairs = []
   maskHasPaint.value = false
 }
+function resetPaintHistory() {
+  stroke = null
+  sizing = null
+  undoMask.length = redoMask.length = 0
+}
+
+// One byte per vertex preserves imported greys. Bound history even on dense meshes.
+function snapshotMask() {
+  const attrs = maskPairs.map(({ src }) => src.geometry.getAttribute('nkdMask'))
+  const bytes = new Uint8Array(attrs.reduce((total, a) => total + a.count, 0))
+  let k = 0
+  for (const a of attrs) for (let i = 0; i < a.count; i++) bytes[k++] = Math.round(a.array[i] * 255)
+  return bytes
+}
+function rememberMask(before: Uint8Array) {
+  redoMask.length = 0
+  undoMask.push(before)
+  while (undoMask.length > 40 || undoMask.length * before.length > 32 * 1024 * 1024) undoMask.shift()
+}
+function restoreMask(from: Uint8Array[], to: Uint8Array[]) {
+  if (stroke || !from.length) return
+  const bytes = from.pop()!
+  to.push(snapshotMask())
+  let k = 0
+  for (const { src } of maskPairs) {
+    const a = src.geometry.getAttribute('nkdMask')
+    for (let i = 0; i < a.count; i++) a.array[i] = bytes[k++] / 255
+    a.needsUpdate = true
+  }
+  maskHasPaint.value = bytes.some(v => v > 0)
+  notifyStateChanged()
+  wake()
+}
 function clearMask() {
+  rememberMask(snapshotMask())
   for (const { src } of maskPairs) {
     const a = (src.geometry as THREE.BufferGeometry).getAttribute('nkdMask') as THREE.BufferAttribute
     ;(a.array as Float32Array).fill(0); a.needsUpdate = true
@@ -2745,6 +2792,9 @@ function clearMask() {
   notifyStateChanged()
 }
 function toggleMaskPaint() {
+  endStroke()
+  sizing = null
+  erasing.value = false
   if (!maskPaint.value && pinMode.value) togglePins()
   maskPaint.value = !maskPaint.value
   maskTintMat.uniforms.uPaint.value = maskPaint.value ? 1.0 : 0.0
@@ -2864,7 +2914,7 @@ function updateBrushRing(e: PointerEvent) {
 function beginStroke(e: PointerEvent) {
   const { w, h } = brushPoint(e)
   if (!ensureProjection(w, h)) return
-  stroke = { erase: e.altKey || e.button === 2 }
+  stroke = { erase: erasing.value || e.altKey, before: snapshotMask(), changed: false }
   dabAt(e)
 }
 /** Sphere brush: the vertices inside the screen circle that are also within the sphere
@@ -2890,6 +2940,7 @@ function dabAt(e: PointerEvent) {
     if (touched) m.attr.needsUpdate = true
   }
   if (touched) {
+    stroke.changed = true
     if (value) maskHasPaint.value = true
     else maskHasPaint.value = maskPairs.some(({ src }) => {
       const a = (src.geometry as THREE.BufferGeometry).getAttribute('nkdMask').array as Float32Array
@@ -2908,7 +2959,10 @@ function notifyStateChanged() {
 }
 function endStroke() {
   if (!stroke) return
+  const { before, changed } = stroke
   stroke = null
+  if (!changed) return
+  rememberMask(before)
   notifyStateChanged()
 }
 function togglePins() {
@@ -3110,17 +3164,23 @@ function onBrushDown(e: PointerEvent) {
   // Capture keeps the stroke alive when the pointer leaves the canvas. A synthetic
   // event has no real pointer to capture and throws; the stroke must not die with it.
   try { (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId) } catch { /* no live pointer */ }
-  beginStroke(e)
+  if (e.button === 2) sizing = { x: brushPoint(e).x, size: brushSize.value }
+  else beginStroke(e)
 }
 function onBrushMove(e: PointerEvent) {
   if (onPinMove(e)) { e.stopPropagation(); return }
   if (onCropMove(e)) { e.stopPropagation(); return }
+  if (sizing) {
+    e.stopPropagation()
+    brushSize.value = Math.max(1, Math.min(400, Math.round(sizing.size + brushPoint(e).x - sizing.x)))
+  }
   if (stroke) { e.stopPropagation(); dabAt(e) }
   updateBrushRing(e)
 }
 function onBrushUp(e: PointerEvent) {
   if (onPinUp()) { e.stopPropagation(); return }
   if (onCropUp()) { e.stopPropagation(); return }
+  if (sizing) { sizing = null; e.stopPropagation() }
   if (stroke) { e.stopPropagation(); endStroke() }
 }
 /** The per-vertex mask as an image: one grey pixel per vertex, 1024 to a row. It rides
@@ -3160,6 +3220,7 @@ async function applyMask3d(ref: { filename: string; type: string; subfolder: str
   const ctx = cv.getContext('2d')!
   ctx.drawImage(bmp, 0, 0)
   const px = ctx.getImageData(0, 0, bmp.width, bmp.height).data
+  resetPaintHistory()
   let k = 0, any = false
   for (const a of arrays) {
     for (let i = 0; i < a.length; i++, k++) { a[i] = px[k * 4] / 255; if (a[i] > 0) any = true }
@@ -3182,6 +3243,7 @@ function applyPendingMask3d() {
   if (total !== pendingMask3d.count) return       // another model: keep waiting, it may still come
   const bits = decodeMaskBits(pendingMask3d)
   if (!bits) { pendingMask3d = null; return }
+  resetPaintHistory()
   let k = 0, any = false
   for (const a of arrays) for (let i = 0; i < a.length; i++, k++) { a[i] = bits[k]; if (a[i]) any = true }
   for (const { src } of maskPairs) ((src.geometry as THREE.BufferGeometry).getAttribute('nkdMask') as THREE.BufferAttribute).needsUpdate = true
@@ -4422,17 +4484,41 @@ function releaseWheel(e: PointerEvent) {
 function onViewLeave() { pointerInView = false; if (brushRing) brushRing.visible = false }
 function onGizmoKey(ev: KeyboardEvent) {
   if (!popped.value && !pointerInView) return
+  if (viewWrap.value && !acceptsKey(ev, renderer.value?.domElement ?? viewWrap.value)) return
   // Typing a value into a DragNumber must stay typing — 'w' is a character there, not a tool.
   const el = document.activeElement as HTMLElement | null
-  if (el && (el.isContentEditable || el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' ||
+  const canvas = renderer.value?.domElement
+  if (el && el !== canvas && (el.isContentEditable || el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' ||
              el.tagName === 'SELECT')) return
   // The shortcuts sheet: '?' (which needs Shift on most layouts, so it is read before the
   // modifier guard) toggles it, and Esc closes IT rather than the whole viewer — this listener
   // was added before the modal's own Esc handler on the same target, so it runs first.
-  if (popped.value && !ev.repeat && (ev.key === '?' || (ev.key === 'Escape' && helpOpen.value))) {
+  if (popped.value && !ev.repeat && !ev.ctrlKey && !ev.metaKey && !ev.altKey && (ev.key === '?' || (ev.key === 'Escape' && helpOpen.value))) {
     ev.preventDefault()
     ev.stopImmediatePropagation()
     helpOpen.value = ev.key === '?' ? !helpOpen.value : false
+    return
+  }
+  if (ev.defaultPrevented || ev.isComposing || helpOpen.value) return
+  if (popped.value && !modelIsSplat && ev.key.toLowerCase() === 'p' && !ev.ctrlKey && !ev.altKey && !ev.metaKey) {
+    ev.preventDefault()
+    ev.stopImmediatePropagation()
+    if (!ev.repeat) toggleMaskPaint()
+    wake()
+    return
+  }
+  if (maskPaint.value) {
+    if (canvas) holdPaintFocus(ev, canvas)
+    const action = paintKey(ev, canvas)
+    if (action === 'brush' || action === 'eraser') erasing.value = action === 'eraser'
+    else if (action === 'smaller' || action === 'larger') {
+      brushSize.value = nextBrushSize(brushSize.value, action)
+    } else if (action === 'undo') restoreMask(undoMask, redoMask)
+    else if (action === 'redo') restoreMask(redoMask, undoMask)
+    else return
+    ev.preventDefault()
+    ev.stopImmediatePropagation()
+    wake()
     return
   }
   if (ev.repeat || ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey) return
@@ -4449,13 +4535,13 @@ function onGizmoKey(ev: KeyboardEvent) {
 /** Alt down/up toggles pivot editing. Also on window blur: Alt+Tab steals the keyup, and a
  *  stuck pivot mode would silently swallow the next object drag. */
 function onAltKey(ev: KeyboardEvent) {
-  if (ev.key !== 'Alt') return
+  if (ev.key !== 'Alt' || maskPaint.value) return
   if (!popped.value && !pointerInView) return
   ev.preventDefault() // bare Alt otherwise reaches for the browser menu bar
   setPivotEdit(ev.type === 'keydown')
   wake()
 }
-function onWindowBlur() { setPivotEdit(false); wake() }
+function onWindowBlur() { sizing = null; endStroke(); setPivotEdit(false); wake() }
 
 function cleanup() {
   window.removeEventListener('keydown', onGizmoKey, true)
@@ -4909,7 +4995,7 @@ defineExpose({ capture, loadScene, serialise, deserialise, cleanup, forceResize,
                   @click="toggleGizmoMode('scale')"><i class="pi pi-arrow-up-right-and-arrow-down-left-from-center" /></button>
           <span class="nkd-ui-sep" />
           <button :class="{ on: maskPaint }" @click="toggleMaskPaint" :disabled="modelIsSplat"
-                  title="Paint a 3D mask on the model: where an inpaint may touch. Left drag paints, Alt or right-drag erases, right drag orbits. Exported as paint_mask (this view) and mask3d (for the bake).">
+                  title="Paint a 3D mask (P). B paints, E erases. Alt + left erases, Alt + right resizes, right drag orbits. Exported as paint_mask (this view) and mask3d (for the bake).">
             <i class="pi pi-pencil" />
           </button>
           <button :class="{ on: cropOn }" @click="toggleCrop"
@@ -4930,10 +5016,14 @@ defineExpose({ capture, loadScene, serialise, deserialise, cleanup, forceResize,
         <!-- The active tool's own options, next to the column that switched it on. -->
         <div v-if="maskPaint || cropOn || pinMode" class="nkd-ui-float nkd-at-bl" @pointerdown.stop>
           <template v-if="maskPaint">
-            <label class="nkd-ghostfield" :title="`Brush radius: ${brushRadius}px`">Brush
-              <input class="nkd-brush" type="range" min="4" max="200" step="1" v-model.number="brushRadius" />
-              <span class="nkd-num">{{ brushRadius }} px</span>
+            <button :class="{ on: !erasing }" :aria-pressed="!erasing" @click="erasing = false" title="Brush (B)"><i class="pi pi-pencil" /></button>
+            <button :class="{ on: erasing }" :aria-pressed="erasing" @click="erasing = true" title="Eraser (E)"><i class="pi pi-eraser" /></button>
+            <label class="nkd-ghostfield" title="Diameter in viewport pixels · [ ] or Alt + right drag">{{ erasing ? 'Eraser' : 'Brush' }}
+              <input class="nkd-brush" type="range" min="1" max="400" step="1" v-model.number="brushSize" @change="($event.target as HTMLInputElement).blur()" />
+              <span class="nkd-num">{{ brushSize }} px</span>
             </label>
+            <button @click="restoreMask(undoMask, redoMask)" title="Undo paint (Ctrl+Z)"><i class="pi pi-undo" /></button>
+            <button @click="restoreMask(redoMask, undoMask)" title="Redo paint (Ctrl+Shift+Z)"><i class="pi pi-refresh" /></button>
             <button :disabled="!maskHasPaint" @click="clearMask" title="Clear the 3D mask"><i class="pi pi-times" /></button>
           </template>
           <template v-if="cropOn">
