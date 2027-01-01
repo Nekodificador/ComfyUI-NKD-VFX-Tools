@@ -77,7 +77,7 @@ rest of the node works fine.
 ## Credits
 
 😺NKD fSpy Camera owes its whole existence to [fSpy](https://fspy.io) and its
-[Blender importer](https://github.com/stuffmatic/fSpy-Blender), by stuffmatic. It carries
+[Blender importer](https://github.com/perarnia/fSpy-Blender), by stuffmatic. It carries
 the name as credit and implements the same 2-point vanishing-point solve. fSpy is GPL-3.0
 and so is this package. Not affiliated with or endorsed by the fSpy project.
 
